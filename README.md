@@ -9,6 +9,7 @@ printer in Nov 2026.
 - OS: Buildroot, aarch64, glibc 2.38, Python 3.11, ~1 GB RAM, no swap. BusyBox userland
   with real `bash` and GNU coreutils. BusyBox `start-stop-daemon` can't `chdir` or set env.
 - Projects: [`obico/`](obico/README.md) for Obico AI failure detection.
+- Config and slicer customizations: [`CUSTOMIZATIONS.md`](CUSTOMIZATIONS.md) (files in [`klipper/`](klipper/)).
 
 ## What survives what
 
