@@ -1,0 +1,31 @@
+# moonraker-obico config for the Snapmaker U1, run off-printer on the Unraid NAS.
+# Lives at /mnt/user/appdata/moonraker-obico/config/moonraker-obico.cfg
+# (mounted in the container at /opt/printer_data/config/moonraker-obico.cfg).
+#
+# auth_token is written by the link step (see README.md). Keep it out of git.
+
+[server]
+url = http://NAS_IP:3334
+# auth_token = <set by: moonraker_obico.link>
+
+[moonraker]
+# Printer has a DHCP reservation for this address.
+host = PRINTER_IP
+port = 7125
+
+[webcam]
+# paxx camera service, via the printer's nginx.
+snapshot_url = http://PRINTER_IP/webcam/snapshot.jpg
+stream_url = http://PRINTER_IP/webcam/stream.mjpg
+# AI failure detection only needs the periodic snapshots. With streaming on,
+# the container's Janus would relay the printer's 1080p MJPEG over Wi-Fi.
+disable_video_streaming = True
+
+[logging]
+path = /opt/printer_data/logs/moonraker-obico.log
+level = INFO
+
+[tunnel]
+# Obico's remote access to Fluidd goes to the printer, not the container.
+dest_host = PRINTER_IP
+dest_port = 80

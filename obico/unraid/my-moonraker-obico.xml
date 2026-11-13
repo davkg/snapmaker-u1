@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>moonraker-obico</Name>
+  <Repository>ghcr.io/thespaghettidetective/moonraker-obico:v2.2.4</Repository>
+  <Registry>https://github.com/TheSpaghettiDetective/moonraker-obico/pkgs/container/moonraker-obico</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <MyMAC/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/TheSpaghettiDetective/moonraker-obico</Support>
+  <Project>https://www.obico.io/docs/user-guides/moonraker-obico/</Project>
+  <ReadMe>https://github.com/TheSpaghettiDetective/moonraker-obico/blob/main/run_as_container.md</ReadMe>
+  <Overview>Obico agent for the Snapmaker U1. Connects to the printer's Moonraker (PRINTER_IP) over the LAN and to the self-hosted Obico server. Nothing runs on the printer. See userscripts repo: snapmaker-u1/obico/README.md.</Overview>
+  <Category>Tools:</Category>
+  <WebUI/>
+  <TemplateURL/>
+  <Icon>https://raw.githubusercontent.com/imagegenius/templates/main/unraid/img/obico.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="Config" Target="/opt/printer_data/config" Default="/mnt/user/appdata/moonraker-obico/config" Mode="rw" Description="Holds moonraker-obico.cfg (server URL, printer address, auth_token). Must be owned by uid 1000." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/moonraker-obico/config</Config>
+  <Config Name="Logs" Target="/opt/printer_data/logs" Default="/mnt/user/appdata/moonraker-obico/logs" Mode="rw" Description="moonraker-obico.log (self-rotating). Must be owned by uid 1000." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/moonraker-obico/logs</Config>
+</Container>
