@@ -45,17 +45,71 @@ max_z_velocity: 20    ; stock 30
   prints: the slicer never asks for more than 500 mm/s or 10000 mm/s². `square_corner_velocity` would change every
   print; it's a separate print-quality test if ever wanted.
 
-### 2. End-of-print clean break — `20_print_end_clean_break.cfg` (2026-11-13)
+### 2. End-of-print clean break — `20_print_end_clean_break.cfg` (2026-11-13, revised 2026-11-15)
 
 Stock `PRINT_END` retracts 2 mm while standing still over the part, then moves straight up to Z 200. That left a
 string/bead on top of the print. A paxx `_PRINT_END_*` hook runs at the very start of `PRINT_END`, so
-`_PRINT_END_10_CLEAN_BREAK` first does `G1 X±3 Y±3 E-0.75` then `G1 Z2 E-0.75` (relative moves; the XY direction
-flips near the bed edge so it can't go out of range). Same idea as the Q2C end G-code.
+`_PRINT_END_CLEAN_BREAK`:
 
-Total retraction before the head docks: slicer 1.5 mm (PLA SnapSpeed 1.2) + hook 1.5 + `PRINT_END` 2 = about 5 mm,
-which matches the U1's own tool-change retraction (`filament_retract_length_toolchange = 5`).
+1. `SET_HEATER_TEMPERATURE HEATER=<active head> TARGET=100`: start cooling the nozzle right away, like Orca's ooze
+   prevention does at a tool change. Otherwise the nozzle stays at print temperature through the ~9 s climb and
+   docking (`PRINT_END` turns heaters off last) and keeps feeding the string. Nothing later needs heat:
+   end-of-print auto-unload is off for all heads (`print_task_config.end_unload_filament`).
+2. `G1 Z1 E-1 F1200`: lift off the top while retracting.
+3. `G1 X±14 Y±14 E-1 F18000`: a fast ~20 mm travel toward the bed centre (stays in range wherever the part is),
+   which breaks the string the way an in-print travel does.
+4. `G1 E-2 F1800`: once off the part, 2 mm more retraction standing still, at a controlled 30 mm/s (folding it into
+   the 0.05–0.07 s lift/travel moves would mean 40+ mm/s retracts). The nozzle cools only ~2 °C/s with the fan
+   off: on a 2026-11-15 print it was still ~232 °C when the head docked 8.6 s later (almost all of that is the
+   ~175 mm bed drop at the 20 mm/s Z cap), so the cooling barely helps before docking. This retraction is
+   what holds the melt back during the wait.
 
-**Status:** installed and loaded, not yet confirmed on a print.
+It prints `clean break: …` (or `clean break skipped …`) to the console, so you can confirm it ran.
+
+Total retraction before the head docks: slicer 1.5 mm (PLA SnapSpeed 1.2) + hook 4 + `PRINT_END` 2 = about 7.5 mm.
+For comparison, a tool change retracts 10 mm for PETG (`retract_length_toolchange`) and 5 mm for PLA (filament
+override), and drops the old head to 100 °C. Checked in a PETG+PLA G-code (2026-11-15): the tool change's
+`G1 E-10 F1800` comes right after extruding on the prime tower, so it's a full 10 mm from neutral. The firmware's
+switch code (`_cmd_SWITCH_EXTRUDER` in `extruder.py`) makes no extruder moves. A 10 mm-retracted PETG head is later
+picked up and pushed back with `G1 E10` with no problem, so this hotend handles 10 mm. The difference from the end of
+a print is time: a tool change docks the head within ~1–2 s, while `PRINT_END` waits ~9 s for the bed first.
+Neither cools with the part fan. The slicer sends `M106 S0` just before `PRINT_END`. At a tool change, the firmware
+sets the part fan to 0 when the switch starts and gives the saved speed to the new head.
+`switch_extruder_ctr_fan_pwm: False`, so the all-fans-100% grip check is off. The next print's
+`SM_PRINT_PREEXTRUDE_FILAMENT` pushes 20 mm into the purge chute (10 mm for soft filament) before the 15 mm purge
+line, which more than refills a 7.5 mm retraction.
+
+History:
+- **v1 (2026-11-13)** `X±3 Y±3 F3000` + `Z2`, and **v2 (2026-11-14)** lift + fast travel: **neither ever ran.** The
+  macro was named `_PRINT_END_10_CLEAN_BREAK`, and Klipper reads a command name only up to the first number, so it
+  became `Unknown command:"_PRINT_END_10"` (seen in `gui.log` at the end of a print). Every print until then used
+  the stock end sequence, which is why the PETG string stayed attached to the part.
+- **v3 (2026-11-14):** renamed without digits, immediate cooling added, retraction 1 + 1 mm, console message.
+  Calling it by name on the idle printer works (it reports "skipped" when cold). First real run 2026-11-15
+  (PETG): **the string is gone**, but a ~3 mm thread oozed out while the bed lowered.
+- **v4 (2026-11-15):** + 2 mm stationary retract after the travel (hook total 4 mm).
+
+**Status:** v4 not yet confirmed on a print. If it still oozes, next options: part fan at 100% from the hook until
+docking (makes the cooling actually work during the wait), then dock before the bed drop (means reordering stock
+`PRINT_END` from the hook, more fragile). Don't go much past ~10 mm total retraction: pulling melt deeper into the
+heat break risks a heat-creep clog on the next print.
+
+## Fluidd
+
+### Camera card keeps its size — `.fluidd-theme/custom.css` (2026-11-14)
+
+Fluidd (v1.37.7 here) loads `printer_data/config/.fluidd-theme/custom.css` if it exists. Until the WebRTC stream
+connects, the camera's `<video>` has no size of its own and shows at the browser default of 300×150. When the
+1920×1080 stream arrives the card grows and pushes the dashboard down. The stylesheet gives the video a full-width
+16:9 box from the start:
+
+```css
+.camera-container video.camera-image { width: 100%; aspect-ratio: 16 / 9; }
+```
+
+Copy in [`fluidd-theme/custom.css`](fluidd-theme/custom.css). To restore it, put it in
+`/home/lava/printer_data/config/.fluidd-theme/` (`umask 022`, `chown -R lava:lava`) and reload Fluidd. It's in
+`printer_data`, so firmware updates keep it. If the camera's aspect ratio changes, update the `16 / 9`.
 
 ## Slicer (OrcaSlicer)
 
@@ -69,13 +123,24 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   this firmware (`Unknown command`, a warning only). With leveling off, Snapmaker's `BED_MESH_CALIBRATE` skips
   meshing during a print (`print_task_config configuration does not do auto-leveling`) and `TIMELAPSE_START` refuses
   (`cannot start, not enabled!`). Both Orca prints before the fix had no mesh and no timelapse. `FORCE=1` is required
-  while printing (otherwise error 531 stops the print).
+  while printing (otherwise error 531 stops the print). Confirmed on a 2026-11-14 PETG print: 4×4 adaptive mesh
+  over the part, and a timelapse was recorded (`/userdata/.tmp_timelapse/<date>/*.mp4`).
 - With leveling on, the bundled profile's mesh is adaptive: Orca writes the first-layer area (prime tower
   included) into `BED_MESH_CALIBRATE mesh_min=… mesh_max=… PROBE_COUNT=… ADAPTIVE=0 ADAPTIVE_MARGIN=0`
   (`ADAPTIVE=0` stops Klipper recalculating it). Snorca's start G-code always meshes the full bed (11×11).
 - **Z-hop type:** Spiral Lift. **Z-hop only on:** Top Only. Set on all 4 extruders (standard nozzle variant).
   Height 0.4 mm and travel angle 3° are the defaults.
 - **Machine limits, Z accel:** 200 (only extruder 1 so far; extruders 2–4 still 500). Time estimate only.
+- **Change filament G-code** (2026-11-15): overridden with [`orca/change_filament_gcode.gcode`](orca/change_filament_gcode.gcode)
+  to fix by-object tool changes. Orca's bundled template (dated 20260607, still the same on Orca `main`) works out an
+  *absolute* height to clear the tallest printed object, `z_offset + min(max_layer_z + 2, max_print_height)`, but
+  applies it with `G91` (relative). The head then rises by that height instead of to it: an object 150 mm tall
+  would ask for Z ≈ 302, past the 270 limit, and stop the print. The formula is clearly meant as absolute: it's
+  clamped to `max_print_height`, and the end G-code uses the same formula with `G90`. Snapmaker Orca's newer
+  template (20261003) moves by-object prints to that height with `G90` and keeps the 1.5 mm relative lift for
+  by-layer prints. The override's script block is identical to Snapmaker's, so only the header comment differs.
+  By-layer output is unchanged. Because it's an override, future Orca updates to this template won't come through;
+  compare against Orca's bundled template after Orca updates.
 
 ### Filament
 
@@ -87,7 +152,7 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 ### Per print
 
 - Prime tower: rib walls (default) with the **wall filament set to the print's primary material**, so the walls
-  don't alternate between PLA and PETG (they bond poorly).
+  don't alternate between PLA and PETG (they bond poorly). Prime tower brim 5 mm (it was 0).
 
 ## Decisions (deliberately not changed)
 
@@ -104,9 +169,10 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 - **PETG part fan.** "Generic PETG @U1" turns the part fan on: 0–40% for layers under 20 s, and 100% for bridges
   and overhangs of 95% and up. To make PETG fan-free: fan max 0, and turn off forced cooling for overhangs/bridges
   (or keep ~30–50% there only). "SUNLU PETG @System" also runs the fan, if it's ever used on the U1.
-- **Prime tower brim** is 0 (changed from the system default) — add one (Auto, or 3–5 mm) if towers tip over.
 - Set Z accel 200 for extruders 2–4 in Orca's machine limits.
-- Confirm the clean-break hook removes the end-of-print bead.
+- Confirm the v4 clean-break hook stops the end-of-print PETG ooze (look for `clean break:` in the console).
+- Use the "Snapmaker PLA SnapSpeed @U1 - Copy" preset in every PLA slot. A 2026-11-14 project still had the system
+  preset in slot 1, which brings back Slope Lift and turns pressure advance off for that slot.
 
 ## Verify
 
@@ -115,20 +181,39 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 curl -s 'http://PRINTER_IP:7125/printer/objects/query?webhooks=state&configfile=warnings,config' | python3 -c '
 import json,sys; s=json.load(sys.stdin)["result"]["status"]; c=s["configfile"]
 print(s["webhooks"]["state"], c["warnings"], c["config"]["printer"]["max_z_accel"], c["config"]["printer"]["max_z_velocity"],
-      "gcode_macro _PRINT_END_10_CLEAN_BREAK" in c["config"])'
+      "gcode_macro _PRINT_END_CLEAN_BREAK" in c["config"])'
+# Hook is callable by name (idle + cold: prints "clean break skipped", no movement)
+curl -s -X POST 'http://PRINTER_IP:7125/printer/gcode/script?script=_PRINT_END_CLEAN_BREAK'
+curl -s 'http://PRINTER_IP:7125/server/gcode_store?count=2'
 ```
 
 - In the Fluidd console, `SET_MAX_Z_ACCEL` / `SET_MAX_Z_VELOCITY` with no argument print the current values.
-- After an Orca print, `moonraker.log` should have no `Unknown command`, `does not do auto-leveling` or
-  `[timelapse] cannot start` lines, and the mesh should have probed only the print area.
+- After a print, `/userdata/logs/gui.log` should have no `Unknown command`, `does not do auto-leveling` or
+  `[timelapse] cannot start` lines, should have a `clean break:` line, and the mesh should have probed only the
+  print area.
 
 ## Notes
 
 - Klipper's live log is `/oem/klippylogs/klippy.log`. `/userdata/logs/klippy.log` stopped updating on Nov 12.
-  G-code responses (console messages) are in `/userdata/logs/moonraker.log`.
+  G-code responses (console messages) are in `/userdata/logs/gui.log` (`notify_gcode_response` lines), not
+  `moonraker.log`. Moonraker's `/server/gcode_store` has the most recent ones.
 - Runtime Z limits: `SET_MAX_Z_ACCEL A=<mm/s²>`, `SET_MAX_Z_VELOCITY V=<mm/s>` (Snapmaker additions).
 - Paxx hooks: `_PRINT_START_*` runs after `PRINT_START`, which is the first line of the start G-code (before
   homing and meshing). `_PRINT_END_*` and `_CANCEL_PRINT_*` run at the start of those macros. Order is
-  alphabetical, so use numeric prefixes.
+  alphabetical.
+- **Macro names must not contain digits followed by more letters.** Paxx's docs suggest numeric prefixes like
+  `_PRINT_END_10_SPOOLMAN`, but Klipper reads a command name only up to the first number, so that runs
+  `_PRINT_END_10` (`Unknown command`) and the hook silently never runs. Use letters for ordering if ever needed
+  (`_PRINT_END_A_…`). A macro being registered doesn't prove it's callable; call it by name to check.
+- **Purge chute (`SM_PRINT_PREEXTRUDE_FILAMENT`)** runs once per head per print. The first head does it during
+  the start G-code. Every other head does it the first time it's picked up mid-print, and later pickups use only the
+  prime tower. The "done" flags are in `config/snapmaker/print_stats.json` and reset when a new print starts (not on a
+  power-loss resume). Each run pushes 20 mm (10 mm for soft filament) into the chute, then cuts and wipes. The start
+  G-code also wipes the nozzle at the chute several times (rough + fine clean) on every print, without the 20 mm push.
+- **Snorca vs Orca start/end G-code** (compared 2026-11-15, Snorca profile dated 20260128/20261003). The only
+  real differences are the Orca line 1 above and the full vs adaptive mesh. The purifier block differs but does
+  nothing because no purifier is fitted (`[purifier] purifier not exist!`). The plate Z-offset branches don't
+  apply to Textured PEI. End G-code is identical for by-layer prints. Orca's by-object tool-change bug is fixed
+  in the printer preset (see Slicer).
 - The slicer's "aux fan" (`M106 P2`) is the cavity (chamber) fan. With PLA in a job it runs only while the PLA
   head prints and is off before the PETG head resumes.
