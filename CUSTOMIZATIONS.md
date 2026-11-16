@@ -45,11 +45,12 @@ max_z_velocity: 20    ; stock 30
   prints: the slicer never asks for more than 500 mm/s or 10000 mm/s². `square_corner_velocity` would change every
   print; it's a separate print-quality test if ever wanted.
 
-### 2. End-of-print clean break — `20_print_end_clean_break.cfg` (2026-11-13, revised 2026-11-15)
+### 2. Clean break at print end and cancel — `20_print_end_clean_break.cfg` (2026-11-13, revised 2026-11-15)
 
 Stock `PRINT_END` retracts 2 mm while standing still over the part, then moves straight up to Z 200. That left a
-string/bead on top of the print. A paxx `_PRINT_END_*` hook runs at the very start of `PRINT_END`, so
-`_PRINT_END_CLEAN_BREAK`:
+string/bead on top of the print. Paxx runs every `_PRINT_END_*` / `_CANCEL_PRINT_*` macro at the very start of
+`PRINT_END` / `CANCEL_PRINT`. The hooks `_PRINT_END_CLEAN_BREAK` and `_CANCEL_PRINT_CLEAN_BREAK` both call the shared
+`_CLEAN_BREAK` macro, which has no hook prefix so paxx never runs it on its own. `_CLEAN_BREAK` does:
 
 1. `SET_HEATER_TEMPERATURE HEATER=<active head> TARGET=100`: start cooling the nozzle right away, like Orca's ooze
    prevention does at a tool change. Otherwise the nozzle stays at print temperature through the ~9 s climb and
@@ -64,7 +65,15 @@ string/bead on top of the print. A paxx `_PRINT_END_*` hook runs at the very sta
    ~175 mm bed drop at the 20 mm/s Z cap), so the cooling barely helps before docking. This retraction is
    what holds the melt back during the wait.
 
-It prints `clean break: …` (or `clean break skipped …`) to the console, so you can confirm it ran.
+It prints `clean break (print_end): …` or `clean break (cancel): …` (or `… skipped …`) to the console, so you
+can confirm it ran.
+
+**Cancel** (added 2026-11-15) runs only when `print_stats.state` is `printing` and
+`exclude_object.current_object` is set, i.e. the nozzle is printing a part. Otherwise the head may not be over the
+part: a paused print sits at the purge chute (`INNER_PAUSE`), and a cancel during the start G-code can leave it at
+the chute or wiper, where a 1 mm lift + diagonal move could hit hardware. Cancelling from pause (or from the
+prime tower) therefore skips the clean break and uses only stock `CANCEL_PRINT` (2 mm retract, Z up, park).
+If the touchscreen pauses before cancelling, the console will show `clean break (cancel) skipped (state paused…)`.
 
 Total retraction before the head docks: slicer 1.5 mm (PLA SnapSpeed 1.2) + hook 4 + `PRINT_END` 2 = about 7.5 mm.
 For comparison, a tool change retracts 10 mm for PETG (`retract_length_toolchange`) and 5 mm for PLA (filament
@@ -87,7 +96,8 @@ History:
 - **v3 (2026-11-14):** renamed without digits, immediate cooling added, retraction 1 + 1 mm, console message.
   Calling it by name on the idle printer works (it reports "skipped" when cold). First real run 2026-11-15
   (PETG): **the string is gone**, but a ~3 mm thread oozed out while the bed lowered.
-- **v4 (2026-11-15):** + 2 mm stationary retract after the travel (hook total 4 mm).
+- **v4 (2026-11-15):** + 2 mm stationary retract after the travel (hook total 4 mm). Same day: moved into the shared
+  `_CLEAN_BREAK` and added the cancel hook.
 
 **Status:** v4 not yet confirmed on a print. If it still oozes, next options: part fan at 100% from the hook until
 docking (makes the cooling actually work during the wait), then dock before the bed drop (means reordering stock
@@ -170,7 +180,7 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   and overhangs of 95% and up. To make PETG fan-free: fan max 0, and turn off forced cooling for overhangs/bridges
   (or keep ~30–50% there only). "SUNLU PETG @System" also runs the fan, if it's ever used on the U1.
 - Set Z accel 200 for extruders 2–4 in Orca's machine limits.
-- Confirm the v4 clean-break hook stops the end-of-print PETG ooze (look for `clean break:` in the console).
+- Confirm the v4 clean-break hook stops the end-of-print PETG ooze (look for `clean break (print_end):` in the console).
 - Use the "Snapmaker PLA SnapSpeed @U1 - Copy" preset in every PLA slot. A 2026-11-14 project still had the system
   preset in slot 1, which brings back Slope Lift and turns pressure advance off for that slot.
 
@@ -181,15 +191,16 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 curl -s 'http://PRINTER_IP:7125/printer/objects/query?webhooks=state&configfile=warnings,config' | python3 -c '
 import json,sys; s=json.load(sys.stdin)["result"]["status"]; c=s["configfile"]
 print(s["webhooks"]["state"], c["warnings"], c["config"]["printer"]["max_z_accel"], c["config"]["printer"]["max_z_velocity"],
-      "gcode_macro _PRINT_END_CLEAN_BREAK" in c["config"])'
-# Hook is callable by name (idle + cold: prints "clean break skipped", no movement)
+      [k for k in c["config"] if "CLEAN_BREAK" in k])'
+# Hooks are callable by name (idle + cold: both print "... skipped", no movement)
 curl -s -X POST 'http://PRINTER_IP:7125/printer/gcode/script?script=_PRINT_END_CLEAN_BREAK'
-curl -s 'http://PRINTER_IP:7125/server/gcode_store?count=2'
+curl -s -X POST 'http://PRINTER_IP:7125/printer/gcode/script?script=_CANCEL_PRINT_CLEAN_BREAK'
+curl -s 'http://PRINTER_IP:7125/server/gcode_store?count=4'
 ```
 
 - In the Fluidd console, `SET_MAX_Z_ACCEL` / `SET_MAX_Z_VELOCITY` with no argument print the current values.
 - After a print, `/userdata/logs/gui.log` should have no `Unknown command`, `does not do auto-leveling` or
-  `[timelapse] cannot start` lines, should have a `clean break:` line, and the mesh should have probed only the
+  `[timelapse] cannot start` lines, should have a `clean break (print_end):` line, and the mesh should have probed only the
   print area.
 
 ## Notes
