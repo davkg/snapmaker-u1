@@ -140,7 +140,8 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   (`ADAPTIVE=0` stops Klipper recalculating it). Snorca's start G-code always meshes the full bed (11×11).
 - **Z-hop type:** Spiral Lift. **Z-hop only on:** Top Only. Set on all 4 extruders (standard nozzle variant).
   Height 0.4 mm and travel angle 3° are the defaults.
-- **Machine limits, Z accel:** 200 (only extruder 1 so far; extruders 2–4 still 500). Time estimate only.
+- **Machine limits, Z accel:** 200 for all 4 extruders (standard-nozzle variants; the high-flow variants are still
+  partly 500). Time estimate only.
 - **Change filament G-code** (2026-11-15): overridden with [`orca/change_filament_gcode.gcode`](orca/change_filament_gcode.gcode)
   to fix by-object tool changes. Orca's bundled template (dated 20260607, still the same on Orca `main`) works out an
   *absolute* height to clear the tallest printed object, `z_offset + min(max_layer_z + 2, max_print_height)`, but
@@ -150,7 +151,9 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   template (20261003) moves by-object prints to that height with `G90` and keeps the 1.5 mm relative lift for
   by-layer prints. The override's script block is identical to Snapmaker's, so only the header comment differs.
   By-layer output is unchanged. Because it's an override, future Orca updates to this template won't come through;
-  compare against Orca's bundled template after Orca updates.
+  compare against Orca's bundled template after Orca updates. Orca updates don't touch user presets. Checked on
+  2.5.0 → 2.5.1 (2026-11-15): all customizations intact, and the bundled U1 profile is unchanged (no Snapmaker
+  profile commits, profile version still 02.04.00.20), so the override is still current.
 
 ### Filament
 
@@ -179,7 +182,6 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 - **PETG part fan.** "Generic PETG @U1" turns the part fan on: 0–40% for layers under 20 s, and 100% for bridges
   and overhangs of 95% and up. To make PETG fan-free: fan max 0, and turn off forced cooling for overhangs/bridges
   (or keep ~30–50% there only). "SUNLU PETG @System" also runs the fan, if it's ever used on the U1.
-- Set Z accel 200 for extruders 2–4 in Orca's machine limits.
 - Confirm the v4 clean-break hook stops the end-of-print PETG ooze (look for `clean break (print_end):` in the console).
 - Use the "Snapmaker PLA SnapSpeed @U1 - Copy" preset in every PLA slot. A 2026-11-14 project still had the system
   preset in slot 1, which brings back Slope Lift and turns pressure advance off for that slot.
