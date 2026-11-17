@@ -45,7 +45,7 @@ max_z_velocity: 20    ; stock 30
   prints: the slicer never asks for more than 500 mm/s or 10000 mm/s². `square_corner_velocity` would change every
   print; it's a separate print-quality test if ever wanted.
 
-### 2. Clean break at print end and cancel — `20_print_end_clean_break.cfg` (2026-11-13, revised 2026-11-15)
+### 2. Clean break at print end and cancel — `20_print_end_clean_break.cfg` (2026-11-13, revised 2026-11-17)
 
 Stock `PRINT_END` retracts 2 mm while standing still over the part, then moves straight up to Z 200. That left a
 string/bead on top of the print. Paxx runs every `_PRINT_END_*` / `_CANCEL_PRINT_*` macro at the very start of
@@ -64,24 +64,41 @@ string/bead on top of the print. Paxx runs every `_PRINT_END_*` / `_CANCEL_PRINT
    off: on a 2026-11-15 print it was still ~232 °C when the head docked 8.6 s later (almost all of that is the
    ~175 mm bed drop at the 20 mm/s Z cap), so the cooling barely helps before docking. This retraction is
    what holds the melt back during the wait.
+5. **Print end only** (`DOCK=1`, added 2026-11-17): `G1 E-2 F1800` more, then `PARK_EXTRUDER` right away, so the
+   end of a print works like a tool change: the head goes to its dock, where the nozzle sits on the dock's silicone
+   pad, and only then does stock `PRINT_END` lower the bed. Before, the hot nozzle hung over the part for ~9 s
+   (v4 still left a small ooze thread). Mid-print, heads dock straight after use, sometimes at 250 °C for minutes,
+   without oozing. Details:
+   - The extra 2 mm stands in for `PRINT_END`'s own 2 mm. After docking, the firmware switches to T0
+     (`extruder3 -> extruder`), so the stock retract goes to T0 instead (skipped if T0 is cold; harmless if not).
+   - Stock `PRINT_END` later calls `PARK_EXTRUDER` again. With every head docked, the firmware just prints
+     `All extruder is parked` and returns (`extruder.py`, tested by hand on the idle printer 2026-11-17).
+   - Dock path = tool-change path: the firmware moves flat at the current Z (Y to 250, X, then into the dock).
+     In by-layer prints nothing is taller than the current layer + our 1 mm lift. In by-object prints both
+     slicers' end G-code lifts to the tallest part + 2 mm before `PRINT_END`, as the tool-change G-code does.
 
-It prints `clean break (print_end): …` or `clean break (cancel): …` (or `… skipped …`) to the console, so you
+It prints `clean break (print_end): … retract 6 mm, … dock` or `clean break (cancel): …` (or `… skipped …`) to the console, so you
 can confirm it ran.
 
 **Cancel** (added 2026-11-15) runs only when `print_stats.state` is `printing` and
 `exclude_object.current_object` is set, i.e. the nozzle is printing a part. Otherwise the head may not be over the
 part: a paused print sits at the purge chute (`INNER_PAUSE`), and a cancel during the start G-code can leave it at
 the chute or wiper, where a 1 mm lift + diagonal move could hit hardware. Cancelling from pause (or from the
-prime tower) therefore skips the clean break and uses only stock `CANCEL_PRINT` (2 mm retract, Z up, park).
+prime tower) therefore skips the clean break and uses only stock `CANCEL_PRINT` (2 mm retract, Z up).
+Cancel never docks the head (stock `CANCEL_PRINT` doesn't either). That's wanted: after a cancel the head stays out
+for inspecting and cleaning the nozzle, and a cancel gets no slicer lift, so in a by-object print a taller part could
+be in the dock path.
 If the touchscreen pauses before cancelling, the console will show `clean break (cancel) skipped (state paused…)`.
 
-Total retraction before the head docks: slicer 1.5 mm (PLA SnapSpeed 1.2) + hook 4 + `PRINT_END` 2 = about 7.5 mm.
+Total retraction before the head docks: slicer 1.5 mm (PLA SnapSpeed 1.2) + hook 6 = about 7.5 mm (before v5: hook 4
++ `PRINT_END` 2).
 For comparison, a tool change retracts 10 mm for PETG (`retract_length_toolchange`) and 5 mm for PLA (filament
 override), and drops the old head to 100 °C. Checked in a PETG+PLA G-code (2026-11-15): the tool change's
 `G1 E-10 F1800` comes right after extruding on the prime tower, so it's a full 10 mm from neutral. The firmware's
 switch code (`_cmd_SWITCH_EXTRUDER` in `extruder.py`) makes no extruder moves. A 10 mm-retracted PETG head is later
 picked up and pushed back with `G1 E10` with no problem, so this hotend handles 10 mm. The difference from the end of
-a print is time: a tool change docks the head within ~1–2 s, while `PRINT_END` waits ~9 s for the bed first.
+a print was time: a tool change docks the head within ~1–2 s, while stock `PRINT_END` waits ~9 s for the bed first
+(v5 now docks first).
 Neither cools with the part fan. The slicer sends `M106 S0` just before `PRINT_END`. At a tool change, the firmware
 sets the part fan to 0 when the switch starts and gives the saved speed to the new head.
 `switch_extruder_ctr_fan_pwm: False`, so the all-fans-100% grip check is off. The next print's
@@ -97,12 +114,13 @@ History:
   Calling it by name on the idle printer works (it reports "skipped" when cold). First real run 2026-11-15
   (PETG): **the string is gone**, but a ~3 mm thread oozed out while the bed lowered.
 - **v4 (2026-11-15):** + 2 mm stationary retract after the travel (hook total 4 mm). Same day: moved into the shared
-  `_CLEAN_BREAK` and added the cancel hook.
+  `_CLEAN_BREAK` and added the cancel hook. Ran on a 2026-11-17 PETG print: the 3 mm thread shrank to a small ooze
+  thread on the nozzle.
+- **v5 (2026-11-17):** print end docks the head immediately after the clean break (step 5); cancel unchanged.
 
-**Status:** v4 not yet confirmed on a print. If it still oozes, next options: part fan at 100% from the hook until
-docking (makes the cooling actually work during the wait), then dock before the bed drop (means reordering stock
-`PRINT_END` from the hook, more fragile). Don't go much past ~10 mm total retraction: pulling melt deeper into the
-heat break risks a heat-creep clog on the next print.
+**Status:** v5 not yet confirmed on a print. If a thread still forms, next option: retract PETG to 10 mm total
+(matching its tool change; `print_task_config.filament_type[<head>]` says which heads hold PETG), leaving PLA at
+7.5. Don't go past ~10 mm: pulling melt deeper into the heat break risks a heat-creep clog on the next print.
 
 ## Fluidd
 
@@ -182,7 +200,8 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 - **PETG part fan.** "Generic PETG @U1" turns the part fan on: 0–40% for layers under 20 s, and 100% for bridges
   and overhangs of 95% and up. To make PETG fan-free: fan max 0, and turn off forced cooling for overhangs/bridges
   (or keep ~30–50% there only). "SUNLU PETG @System" also runs the fan, if it's ever used on the U1.
-- Confirm the v4 clean-break hook stops the end-of-print PETG ooze (look for `clean break (print_end):` in the console).
+- Confirm the v5 clean break (dock at print end) stops the end-of-print PETG ooze (console: `clean break (print_end): … dock`,
+  then `All extruder is parked`).
 - Use the "Snapmaker PLA SnapSpeed @U1 - Copy" preset in every PLA slot. A 2026-11-14 project still had the system
   preset in slot 1, which brings back Slope Lift and turns pressure advance off for that slot.
 
