@@ -1,0 +1,13 @@
+/* Fluidd custom stylesheet: printer_data/config/.fluidd-theme/custom.css
+ *
+ * Reserve the camera's 16:9 box before the WebRTC stream connects. Until the
+ * first frame arrives the <video> has no intrinsic size and renders at the
+ * browser default 300x150, so the Cameras card grows when the stream loads and
+ * shifts the dashboard. The U1 case camera is 1920x1080.
+ * Fullscreen keeps working: Fluidd's max-height cap still applies and the
+ * video letterboxes inside the box.
+ */
+.camera-container video.camera-image {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
