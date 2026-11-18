@@ -139,6 +139,28 @@ Copy in [`fluidd-theme/custom.css`](fluidd-theme/custom.css). To restore it, put
 `/home/lava/printer_data/config/.fluidd-theme/` (`umask 022`, `chown -R lava:lava`) and reload Fluidd. It's in
 `printer_data`, so firmware updates keep it. If the camera's aspect ratio changes, update the `16 / 9`.
 
+### Webcam stays connected in a background tab — userscript (2026-11-17)
+
+Fluidd closes the webcam stream as soon as its tab is hidden and opens a new WebRTC connection when the tab is shown
+again, so every tab switch costs a reconnect. Its camera base class (`assets/camera-*.js` in v1.37.7) adds a
+`visibilitychange` listener, `checkPlayback()`, that calls `stopPlayback()` when `document.hidden` is true and
+`startPlayback()` when it isn't. For the `webrtc-camerastreamer` camera, stopping closes the `RTCPeerConnection`.
+
+[`fluidd-webcam-keepalive.user.js`](fluidd-webcam-keepalive.user.js) (Violentmonkey, `@match http://PRINTER_IP/*`)
+wraps only that listener:
+
+- **Tab hidden:** the stop is delayed by `GRACE_MS` (15 min). Set it to `Infinity` to never stop.
+- **Back within the grace period:** the stop is cancelled, the start is skipped, and the original connection keeps
+  playing.
+- **Back after the grace period, or after a WebRTC connection failed while hidden** (laptop sleep, Wi-Fi drop,
+  printer reboot): a clean stop then start, the same as Fluidd normally does. Time away is measured on the wall clock,
+  because browser timers don't advance during system sleep. This matters because Fluidd only retries a connection that
+  fails during setup and never notices an established one dying.
+
+The script runs in the browser, so nothing on the printer changes. It finds the listener by its function name
+(`bound checkPlayback`). If a Fluidd update renames it, the script does nothing and Fluidd's normal behavior comes
+back. While the tab is hidden, the printer keeps sending video over Wi-Fi.
+
 ## Slicer (OrcaSlicer)
 
 Snapmaker Orca (Snorca) is also used, with stock profiles. Snorca's print dialog sets leveling / flow calibration /
