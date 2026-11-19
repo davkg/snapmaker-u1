@@ -122,6 +122,26 @@ History:
 (matching its tool change; `print_task_config.filament_type[<head>]` says which heads hold PETG), leaving PLA at
 7.5. Don't go past ~10 mm: pulling melt deeper into the heat break risks a heat-creep clog on the next print.
 
+### 3. Pressure advance smoothing 0.02 s — `30_pressure_advance_smoothing.cfg` (2026-11-19)
+
+```ini
+[extruder]            ; same for extruder1..3
+pressure_advance_smooth_time: 0.02   ; Klipper default 0.04
+```
+
+- Smooth time is the window Klipper averages extruder velocity over before applying PA. It doesn't change how much
+  PA is applied, only how sharply it kicks in. At U1 accelerations the speed-up and slow-down phases are 15–40 ms,
+  about the length of the 40 ms default window, so the correction was spread past corners and seams.
+- **K values left unchanged** (Orca filament profiles, `config/snapmaker/flow_calibrator.json`). K describes the
+  material and nozzle, and Snapmaker's calibrator measures it at smooth time 0.001 anyway. Expect a shift of at
+  most about one calibration step. Re-run Orca's PA pattern on the main PLA and PETG if corners look off.
+- **Set in config, not at runtime.** `flow_calibrator.py` (`_set_pressure_advance`, ~line 378) resets to
+  `config_smooth_time` on several paths, so `SET_PRESSURE_ADVANCE SMOOTH_TIME=` could quietly revert. Orca's
+  `SET_PRESSURE_ADVANCE ADVANCE=…` doesn't pass `SMOOTH_TIME`, so it keeps 0.02.
+- Don't go to 0.01: the extruder motor (~646 steps/mm, 0.8 A) gets noisier and can skip steps, for little gain.
+- Applying it needed a Klipper restart. Afterwards SpoolLink cleared heads 2 and 4 (no RFID card) again. Restored
+  with `SET_SPOOL_ID CHANNEL=<0-based head> SPOOL_ID=<id>`.
+
 ## Fluidd
 
 ### Camera card keeps its size — `.fluidd-theme/custom.css` (2026-11-14)
@@ -235,6 +255,8 @@ curl -s 'http://PRINTER_IP:7125/printer/objects/query?webhooks=state&configfile=
 import json,sys; s=json.load(sys.stdin)["result"]["status"]; c=s["configfile"]
 print(s["webhooks"]["state"], c["warnings"], c["config"]["printer"]["max_z_accel"], c["config"]["printer"]["max_z_velocity"],
       [k for k in c["config"] if "CLEAN_BREAK" in k])'
+# PA smoothing 0.02 on all four heads
+curl -s 'http://PRINTER_IP:7125/printer/objects/query?extruder=smooth_time&extruder1=smooth_time&extruder2=smooth_time&extruder3=smooth_time'
 # Hooks are callable by name (idle + cold: both print "... skipped", no movement)
 curl -s -X POST 'http://PRINTER_IP:7125/printer/gcode/script?script=_PRINT_END_CLEAN_BREAK'
 curl -s -X POST 'http://PRINTER_IP:7125/printer/gcode/script?script=_CANCEL_PRINT_CLEAN_BREAK'
