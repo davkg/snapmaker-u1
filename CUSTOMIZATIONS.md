@@ -16,6 +16,7 @@ Last verified 2026-11-13.
 - **All Klipper changes are separate files in `printer_data/config/extended/klipper/`.** `printer.cfg` includes
   `extended/klipper/*.cfg` on its last line, so they load after (and override) it. `printer_data` survives reboots
   and firmware updates. Exact copies are in [`klipper/`](klipper/).
+- OpenRFID's user override is `printer_data/config/extended/openrfid_user.cfg` (copy in [`openrfid/`](openrfid/)).
 - Nothing is installed on the printer and `/oem/.debug` is not set. Obico runs on the NAS ([`obico/`](obico/README.md)).
 - Slicer changes are OrcaSlicer user presets in `~/Library/Application Support/OrcaSlicer/user/default/`.
 
@@ -139,8 +140,72 @@ pressure_advance_smooth_time: 0.02   ; Klipper default 0.04
   `config_smooth_time` on several paths, so `SET_PRESSURE_ADVANCE SMOOTH_TIME=` could quietly revert. Orca's
   `SET_PRESSURE_ADVANCE ADVANCE=…` doesn't pass `SMOOTH_TIME`, so it keeps 0.02.
 - Don't go to 0.01: the extruder motor (~646 steps/mm, 0.8 A) gets noisier and can skip steps, for little gain.
-- Applying it needed a Klipper restart. Afterwards SpoolLink cleared heads 2 and 4 (no RFID card) again. Restored
-  with `SET_SPOOL_ID CHANNEL=<0-based head> SPOOL_ID=<id>`.
+- Applying it needed a Klipper restart. Afterwards heads 2 and 4 (no RFID card) were cleared again. Restored
+  with `SET_SPOOL_ID CHANNEL=<0-based head> SPOOL_ID=<id>`. Fixed 2026-12-03, see
+  [RFID / Spoolman](#rfid--spoolman-openrfid--spoollink).
+
+### 4. Bed mesh probe tolerance 0.03 mm — `40_probe_samples_tolerance.cfg` (2026-12-03)
+
+```ini
+[inductance_coil extruder]
+samples_tolerance: 0.03   ; stock 0.020
+```
+
+- Bed meshing could fail with the stock 0.02: `!! Probe samples exceed samples_tolerance` (error 530, last seen in
+  `gui.log` 2026-12-03 01:52 UTC), which stops the mesh even after `samples_tolerance_retries: 10`. Each point takes
+  4 samples (averaged), and the spread of those 4 has to be within the tolerance.
+- Only `[inductance_coil extruder]` (head 1's probe, the one that meshes) sets `samples_tolerance` in `printer.cfg`;
+  the other three heads' coil sections don't, so they're left alone. `samples`, `samples_result` and the retries
+  stay stock.
+- First applied by editing `printer.cfg` directly, then moved here the same day. `printer.cfg` is back to stock 0.020
+  (identical to the origin copy again); the pre-move copy is `/home/lava/printer.cfg.tol030.bak`.
+
+## RFID / Spoolman (OpenRFID + SpoolLink)
+
+Tags are read by paxx's OpenRFID service, not Snapmaker's built-in reader (the paxx tweak
+`extended/klipper/disable-rfid-reader.cfg` turns that one off). SpoolLink maps tags and manual `SET_SPOOL_ID`
+assignments to Spoolman spools (NAS, `http://NAS_IP:7912`).
+
+### Spools survive restarts — `extended/openrfid_user.cfg` (2026-12-03)
+
+```ini
+[webhook_exporter not_present_exporter]
+enabled = false
+```
+
+**Problem:** every boot and every Klipper restart cleared heads 2 and 4 (no RFID tag) to no filament and spool 0.
+The spools had to be set again with `SET_SPOOL_ID`. Head 1 (tagged) came back by itself.
+
+**Cause:**
+1. When Klipper starts, the firmware (`filament_detect._ready`) asks for a tag read on every head that has filament
+   loaded. OpenRFID scans each one ~20 times.
+2. On a head with no tag, OpenRFID's `not_present_exporter` POSTs `{"channel": N}` to
+   `/printer/filament_detect/set`.
+3. That empty update clears the head only if it's marked "official". Filament set by hand on the touchscreen isn't,
+   so it survives. But SpoolLink marks every spool it assigns as official, card or not, so the head's filament info
+   and `filament_spool_id` are wiped.
+
+Seen at the 2026-12-03 00:34 power-on and after Klipper restarts (2026-11-17, 11-19, 12-03). Starting a print
+doesn't trigger it.
+
+**Fix:** turn that exporter off in OpenRFID's user config. OpenRFID loads `printer_data/config/extended/openrfid_user.cfg`
+last, on top of its own `/usr/local/share/openrfid/extended/*.cfg`, so a section with the same name only overrides
+the keys it lists. The file was the stock example (comments only); the override is added at the end. Copy in
+[`openrfid/openrfid_user.cfg`](openrfid/openrfid_user.cfg), original saved on the printer as
+`/home/lava/openrfid_user.cfg.orig`. It's in `printer_data`, so firmware updates keep it. Apply with
+`/etc/init.d/S99openrfid restart` (no Klipper restart needed); the merged result is written to `/tmp/openrfid.cfg`,
+and `openrfid.log` lists the active exporters (`Exporters: parse_error_exporter,success_exporter`).
+
+- **Tested 2026-12-03:** after a Klipper restart, OpenRFID scanned all four heads, found no tag on 2–4, and
+  `filament_spool_id` stayed `[4, 13, 0, 2]` (checked for 60 s; before the fix, heads were cleared after ~19 s).
+- **Still works:** reading tags (head 1's card still resolves to spool 4; its ID flips to 0 and back within a second
+  while it does) and reporting unreadable tags (`parse_error_exporter`).
+- **What's lost:** a scan that finds no tag no longer clears the head. Unloading should still clear it. With the
+  built-in reader off, `filament_detect` clears the head itself on a runout/unload event (`request_clear_filament_info`
+  → `_filament_info_update(..., is_clear=True)`). That's from reading the code; an unload hasn't been tested yet
+  (see Open items).
+- **Proper fix is upstream** (paxx): SpoolLink shouldn't mark card-less spools official, or a "not present" update
+  shouldn't clear a head that has a spool assigned. Deliberately not reported (2026-12-03): the override works.
 
 ## Fluidd
 
@@ -246,6 +311,8 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   then `All extruder is parked`).
 - Use the "Snapmaker PLA SnapSpeed @U1 - Copy" preset in every PLA slot. A 2026-11-14 project still had the system
   preset in slot 1, which brings back Slope Lift and turns pressure advance off for that slot.
+- **Unload still clears a head** with the OpenRFID `not_present_exporter` off: next time a head is unloaded, check
+  that its filament info and `filament_spool_id` go to NONE / 0 (expected from the code, not yet seen).
 
 ## Verify
 
@@ -257,6 +324,11 @@ print(s["webhooks"]["state"], c["warnings"], c["config"]["printer"]["max_z_accel
       [k for k in c["config"] if "CLEAN_BREAK" in k])'
 # PA smoothing 0.02 on all four heads
 curl -s 'http://PRINTER_IP:7125/printer/objects/query?extruder=smooth_time&extruder1=smooth_time&extruder2=smooth_time&extruder3=smooth_time'
+# Probe samples_tolerance 0.03 on head 1's coil
+curl -s 'http://PRINTER_IP:7125/printer/objects/query?configfile=settings' | python3 -c '
+import json,sys; print(json.load(sys.stdin)["result"]["status"]["configfile"]["settings"]["inductance_coil extruder"]["samples_tolerance"])'
+# Spool IDs per head (should survive a Klipper restart; OpenRFID's not_present_exporter is off)
+curl -s 'http://PRINTER_IP:7125/printer/objects/query?print_task_config=filament_spool_id'
 # Hooks are callable by name (idle + cold: both print "... skipped", no movement)
 curl -s -X POST 'http://PRINTER_IP:7125/printer/gcode/script?script=_PRINT_END_CLEAN_BREAK'
 curl -s -X POST 'http://PRINTER_IP:7125/printer/gcode/script?script=_CANCEL_PRINT_CLEAN_BREAK'
