@@ -6,7 +6,8 @@
 // @inject-into  page
 // @run-at       document-start
 // @version      0.2
-// @author       -
+// @author       davkg
+// @homepageURL  https://github.com/davkg/snapmaker-u1
 // @description  Stop Fluidd from tearing down the webcam stream (WebRTC, MJPEG, ...) the moment the tab is hidden; keep it alive for a grace period instead
 // ==/UserScript==
 

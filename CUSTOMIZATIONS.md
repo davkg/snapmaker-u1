@@ -3,7 +3,7 @@
 Printer: `PRINTER_IP`, `root` / `snapmaker` (dropbear). The SSH host key and any installed key are
 lost on every reboot (no `/oem/.debug`), so log in with the password:
 `sshpass -p snapmaker ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@PRINTER_IP`.
-Moonraker API: `http://PRINTER_IP:7125` (no auth on LAN). Background on the firmware is in [README.md](README.md).
+Moonraker API: `http://PRINTER_IP:7125` (no auth on LAN). Background on the firmware is in [FIRMWARE-NOTES.md](FIRMWARE-NOTES.md).
 
 Baseline: **paxx extended firmware `2.0.0-paxx12-24`** (Snapmaker base `2.0.0.205_20260914173503`).
 Last verified 2026-11-13.

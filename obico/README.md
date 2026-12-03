@@ -17,7 +17,7 @@ Obico server (NAS:3334) <-- moonraker-obico (NAS container) --> printer Moonrake
 The U1 (stock + paxx extended firmware) resets its root filesystem on every boot. The only
 way to auto-start anything on the printer is `/oem/.debug` (persist the overlay), which is
 what Tareku99's installer relies on. On this printer that broke Wi-Fi auto-join after reboot.
-See [`../README.md`](../README.md). Running the agent on the NAS avoids all of it:
+See [`../FIRMWARE-NOTES.md`](../FIRMWARE-NOTES.md). Running the agent on the NAS avoids all of it:
 
 - Printer stays stock: no files, no init scripts, no `/oem/.debug`. Survives reboots and
   firmware updates by construction.

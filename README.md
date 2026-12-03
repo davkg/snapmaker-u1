@@ -1,94 +1,66 @@
-# Snapmaker U1 (paxx extended firmware)
+# Snapmaker U1 customizations
 
-Notes on how the U1 and the [paxx extended firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware)
-behave, as they matter for running anything custom on the printer. Verified on the
-printer in Nov 2026.
+My config tweaks, fixes and notes for a Snapmaker U1 running the
+[paxx extended firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware)
+(`2.0.0-paxx12-24`). This is a personal setup, shared in case it helps someone else. Read before copying: addresses
+(`PRINTER_IP` = printer, `NAS_IP` = NAS), spool IDs and slicer preset names are mine.
 
-- Access: `ssh root@PRINTER_IP`, password `snapmaker` (dropbear). Password auth
-  fails intermittently (about 1 in 3 tries); just retry.
-- OS: Buildroot, aarch64, glibc 2.38, Python 3.11, ~1 GB RAM, no swap. BusyBox userland
-  with real `bash` and GNU coreutils. BusyBox `start-stop-daemon` can't `chdir` or set env.
-- Projects: [`obico/`](obico/README.md) for Obico AI failure detection.
-- Config and slicer customizations: [`CUSTOMIZATIONS.md`](CUSTOMIZATIONS.md) (files in [`klipper/`](klipper/)).
+**`printer.cfg` stays stock.** Every Klipper change is its own file in `printer_data/config/extended/klipper/`.
+`printer.cfg` includes those files last, and firmware updates leave them alone. Nothing is installed on the printer,
+and `/oem/.debug` stays off.
 
-## What survives what
+## What's here
 
-| Location | Reboot | Firmware update | Notes |
-|---|---|---|---|
-| `/` (rootfs: `/etc`, `/home/lava/moonraker`, `/usr`, ...) | only with `/oem/.debug` | **wiped** | overlayfs, writes go to `/oem/overlay/upper` |
-| `/oem/.debug` itself | yes | **deleted** | |
-| `/home/lava/printer_data` (`-> /oem/printer_data`) | yes | yes | config, database, app state |
-| `/home/lava/printer_data/logs` (`-> /userdata/logs`) | yes | yes | shown in Fluidd |
-| `/userdata` (27 GB, ext4) | yes | yes | gcodes, logs, our installs |
-| `/oem/apps` | yes | yes | paxx `extended-pkg` installs (tailscale, octoeverywhere, ...) |
-| `/tmp`, `/run` | no | no | tmpfs |
+### Klipper ([`klipper/`](klipper/))
 
-How it works: `/etc/init.d/S01aoverlayfs` mounts `/` as an overlay with the writable layer
-in `/oem/overlay/upper`, and runs `rm -rf /oem/overlay/*` at boot unless `/oem/.debug`
-exists. A firmware update removes the persisted layer and the flag. Paxx documents this in
-[Data Persistence](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/main/docs/data_persistence.md).
+| File | What it does |
+|---|---|
+| [`10_printer_overrides.cfg`](klipper/10_printer_overrides.cfg) | Gentler Z: `max_z_accel` 200 (stock 500), `max_z_velocity` 20 (stock 30). Probing is unaffected. |
+| [`20_print_end_clean_break.cfg`](klipper/20_print_end_clean_break.cfg) | **Clean break at print end and cancel**, as paxx `_PRINT_END_*` / `_CANCEL_PRINT_*` hooks. Starts cooling the nozzle, lifts and retracts, then snaps the string with a fast travel. At print end it also docks the head right away, like a tool change. Gets rid of the PETG string and ooze that stock `PRINT_END` leaves on top of the part. |
+| [`30_pressure_advance_smoothing.cfg`](klipper/30_pressure_advance_smoothing.cfg) | `pressure_advance_smooth_time` 0.02 s on all four extruders (Klipper default 0.04). |
+| [`40_probe_samples_tolerance.cfg`](klipper/40_probe_samples_tolerance.cfg) | Bed mesh probe `samples_tolerance` 0.03 (stock 0.02), which fixes meshing failing with error 530. |
 
-Consequences:
+### RFID / Spoolman ([`openrfid/`](openrfid/))
 
-- There is no user-owned boot hook in persistent storage. Init scripts
-  (`/etc/init.d`), service hooks (`/etc/hooks/{klipper,moonraker,lmd}.d/*.sh`), Moonraker
-  components and Klipper extras all live in the rootfs. Anything custom that starts at
-  boot needs `/oem/.debug` and has to be put back after every firmware update.
-- **Avoid `/oem/.debug` on this printer.** With it set (Nov 2026), Wi-Fi did not auto-join
-  after reboot on two consecutive boots. The touchscreen app opened Wi-Fi but never
-  scanned (`/userdata/logs/gui.log`), and the screen looked different from a normal boot.
-  It came back only after a manual login on the screen. Removing the flag and rebooting
-  restored normal auto-join (~20 s after boot). The overlay persists runtime files the
-  firmware expects to regenerate (`/etc/wpa_supplicant.conf`, `/var/db/dhcpcd`, the
-  dropbear host key, ...). Removing the flag also gives the printer a new SSH host key
-  (`ssh-keygen -R PRINTER_IP`).
-- Paxx's own integrations avoid this because they ship inside the firmware image: the
-  init script is in the image, the app is downloaded to `/oem/apps/<name>` by
-  `extended-pkg`, and state goes in `printer_data`. Truly durable custom services would
-  need either a custom firmware build ([mods](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/main/docs/mods.md))
-  or an upstream PR to paxx.
-- The only things persisted *and* read automatically are config includes:
-  `printer_data/config/extended/klipper/*.cfg` and `.../extended/moonraker/*.cfg`.
-  Neither can run a program: there's no `gcode_shell_command`, and Moonraker components
-  must sit in the rootfs. A Moonraker include that names a missing component is a
-  boot-time liability after a firmware update.
-- Moonraker's API (`:7125`) and the camera (`/webcam/snapshot.jpg`) are reachable from the
-  LAN without an API key (stock `trusted_clients` includes `192.0.0.0/8`). So the cleanest
-  way to add an agent is to run it **off the printer** and point it at the printer, as
-  [`obico/`](obico/README.md) does on the NAS.
+- [`openrfid_user.cfg`](openrfid/openrfid_user.cfg): stops heads without an RFID tag from losing their filament
+  info and Spoolman spool on every boot and Klipper restart. Turns off OpenRFID's `not_present_exporter`.
 
-## Memory cgroups
+### Fluidd
 
-Services run in cgroup v2 groups with memory caps (`/sys/fs/cgroup/...`):
+- [`fluidd-theme/custom.css`](fluidd-theme/custom.css): gives the camera card its 16:9 size before the stream
+  connects, so the dashboard doesn't jump.
+- [`fluidd-webcam-keepalive.user.js`](fluidd-webcam-keepalive.user.js): a userscript (Violentmonkey /
+  Tampermonkey) that keeps the webcam stream open for 15 minutes after the Fluidd tab is hidden, so switching tabs
+  doesn't force a new WebRTC connection. Change `@match` to your printer's address.
 
-| cgroup | memory.max | members |
-|---|---|---|
-| `rt` | max | klipper |
-| `apps` | 625 MB | moonraker, nginx, GUI (`S61moonraker` joins it itself) |
-| `ext/firmware-config` | **48 MB** | firmware-config web UI **and dropbear, so every SSH session** |
-| `ext/actions` | max | for package installs |
-| `ext/<service>` | per service | paxx extras via `limits_enter <name> <max>` |
+### OrcaSlicer ([`orca/`](orca/))
 
-- An SSH shell inherits the 48 MB cap. `pip install` gets OOM-killed (SIGKILL), which
-  `python3 -m venv` reports as `ensurepip ... returned non-zero exit status 1`. Check with
-  `dmesg | grep -i "out of memory"`. To escape:
-  `. /usr/local/sbin/limits-helper.sh; limits_enter actions max` (what `extended-pkg` does).
-- `limits_enter <name> <max>` creates/joins `ext/<name>` and also exports
-  `PYTHONMALLOC=malloc MALLOC_ARENA_MAX=1 ...` so Python returns freed memory to the OS.
+- [`change_filament_gcode.gcode`](orca/change_filament_gcode.gcode): fixes Orca's bundled U1 tool-change G-code in
+  **by-object** prints. Orca applies an absolute height as a relative move, which runs past Z max once parts are
+  ~134 mm tall. This is Snapmaker Orca's newer fixed version.
+- Start G-code: `SET_PRINT_PREFERENCES BED_LEVEL=1 TIME_LAPSE_CAMERA=1 FORCE=1`. Orca's bundled commands don't exist
+  on this firmware, so Orca jobs got no bed mesh and no timelapse. See [CUSTOMIZATIONS.md](CUSTOMIZATIONS.md#slicer-orcaslicer).
 
-## Other gotchas
+### Obico, run off the printer ([`obico/`](obico/README.md))
 
-- Root's umask is `077`. Files root writes for Moonraker/Klipper (which run as `lava`)
-  come out `-rw------- root` and Moonraker refuses to start if it can't read/write a
-  config include. Use `umask 022` and `chown lava:lava`.
-- `pkill -f <pattern>` over `ssh host '...'` also matches the remote shell, whose
-  command line contains the pattern. Match an exact argv element via `/proc/*/cmdline`.
-- Klipper agents installed *on* the printer may edit `printer.cfg`. moonraker-obico appends
-  `[include moonraker_obico_macros.cfg]` (a symlink into its install dir). Deleting the
-  install then leaves a dangling include and Klipper fails with a config error. The stock
-  `printer.cfg` to compare against is `/home/lava/origin_printer_data/config/printer.cfg`.
-- Moonraker sends `server:klippy_ready` on every Klippy (re)connect (`RESTART`,
-  `FIRMWARE_RESTART`, error recovery), not just once per boot.
-- Camera (paxx `internal: paxx12`): `http://127.0.0.1/webcam/snapshot.jpg` (single JPEG)
-  and `/webcam/stream.mjpg` (MJPEG) via nginx. `/snapshot.jpg` returns the web UI's HTML
-  with a 200, so don't use it as a health check.
+- AI failure detection with moonraker-obico running as a Docker container on an Unraid NAS and talking to the
+  printer over the LAN. The printer stays stock: no installer, no `/oem/.debug`, and nothing added to `printer.cfg`.
+
+## Docs
+
+- **[CUSTOMIZATIONS.md](CUSTOMIZATIONS.md)**: every change in detail: why it was made, how it was tested, and how to
+  restore and check it.
+- **[FIRMWARE-NOTES.md](FIRMWARE-NOTES.md)**: how the U1 and paxx firmware behave: what survives a reboot or a
+  firmware update, memory cgroups (SSH sessions are capped at 48 MB), and other gotchas.
+
+## Installing a Klipper file
+
+With the printer idle, copy it to `/home/lava/printer_data/config/extended/klipper/` (or upload it in Fluidd under
+`extended/klipper/`). Then restart Klipper. Over SSH, run `umask 022` first and `chown lava:lava` the file afterwards,
+because Klipper runs as `lava` and root's umask is 077.
+
+One gotcha if you write your own paxx hooks: **don't put digits in macro names.** Klipper reads
+`_PRINT_END_10_FOO` as the command `_PRINT_END_10`, so the hook never runs and the only sign is an
+`Unknown command` line in the log.
+
+No warranty: these changes move the toolhead. Read a macro before you run it on your printer.

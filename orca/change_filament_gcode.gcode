@@ -1,4 +1,4 @@
-;===== date: 20260607 (by-object Z fix, see userscripts snapmaker-u1/CUSTOMIZATIONS.md) =====
+;===== date: 20260607 (by-object Z fix, see CUSTOMIZATIONS.md in github.com/davkg/snapmaker-u1) =====
 ; Change Tool[previous_extruder] -> Tool[next_extruder] (layer [layer_num])
 ; max_layer_z [max_layer_z]
 ; max_print_height [max_print_height]
