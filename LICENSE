@@ -20,13 +20,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
----
-
-This license covers the files written for this repo. It does not cover these
-files, which are derived from others' work and keep their original licenses:
-
-- openrfid/openrfid_user.cfg: paxx's OpenRFID example config (GPL-3.0-or-later,
-  see its SPDX header), with an override added at the end.
-- orca/change_filament_gcode.gcode: Snapmaker's U1 tool-change G-code from the
-  OrcaSlicer / Snapmaker Orca printer profiles (AGPL-3.0), with a new header
-  comment.
