@@ -15,7 +15,7 @@ and `/oem/.debug` stays off.
 
 | File | What it does |
 |---|---|
-| [`10_printer_overrides.cfg`](klipper/10_printer_overrides.cfg) | Gentler Z: `max_z_accel` 200 (stock 500), `max_z_velocity` 20 (stock 30). Probing is unaffected. |
+| [`10_printer_overrides.cfg`](klipper/10_printer_overrides.cfg) | Quieter Z-hops: `max_z_accel` 200 (stock 500) gets rid of the thump on every Z-hop. Also `max_z_velocity` 20 (stock 30). Probing is unaffected. |
 | [`20_print_end_clean_break.cfg`](klipper/20_print_end_clean_break.cfg) | **Clean break at print end and cancel**, as paxx `_PRINT_END_*` / `_CANCEL_PRINT_*` hooks. Starts cooling the nozzle, lifts and retracts, then snaps the string with a fast travel. At print end it also docks the head right away, like a tool change. Gets rid of the PETG string and ooze that stock `PRINT_END` leaves on top of the part. |
 | [`30_pressure_advance_smoothing.cfg`](klipper/30_pressure_advance_smoothing.cfg) | `pressure_advance_smooth_time` 0.02 s on all four extruders (Klipper default 0.04). |
 | [`40_probe_samples_tolerance.cfg`](klipper/40_probe_samples_tolerance.cfg) | Bed mesh probe `samples_tolerance` 0.03 (stock 0.02), which fixes meshing failing with error 530. |

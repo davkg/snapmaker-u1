@@ -37,6 +37,8 @@ max_z_accel: 200      ; stock 500
 max_z_velocity: 20    ; stock 30
 ```
 
+**Why:** quieter Z-hops. At the stock Z accel of 500, every Z-hop makes a thumping noise; at 200 it's gone.
+
 - A later `[printer]` section only overrides the options it lists; everything else stays stock.
 - **Probing isn't affected.** The inductance probe switches to its own Z accel for every probe move and switches
   back afterwards (`probe_inductance_coil.py`), and homing's Z-hop does the same (`homing_xyz_override.py`).
