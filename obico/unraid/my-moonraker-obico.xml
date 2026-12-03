@@ -11,7 +11,7 @@
   <Support>https://github.com/TheSpaghettiDetective/moonraker-obico</Support>
   <Project>https://www.obico.io/docs/user-guides/moonraker-obico/</Project>
   <ReadMe>https://github.com/TheSpaghettiDetective/moonraker-obico/blob/main/run_as_container.md</ReadMe>
-  <Overview>Obico agent for the Snapmaker U1. Connects to the printer's Moonraker (PRINTER_IP) over the LAN and to the self-hosted Obico server. Nothing runs on the printer. See https://github.com/davkg/snapmaker-u1/tree/main/obico</Overview>
+  <Overview>Obico agent for the Snapmaker U1. Connects to the printer's Moonraker over the LAN and to the self-hosted Obico server. Nothing runs on the printer. See https://github.com/davkg/snapmaker-u1/tree/main/obico</Overview>
   <Category>Tools:</Category>
   <WebUI/>
   <TemplateURL/>

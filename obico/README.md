@@ -29,7 +29,7 @@ See [`../FIRMWARE-NOTES.md`](../FIRMWARE-NOTES.md). Running the agent on the NAS
 - If the NAS is down, the Obico server is down too, so this adds no new dependency.
 
 Moonraker allows the NAS without an API key: the stock `[authorization] trusted_clients`
-includes `192.0.0.0/8`. The printer has a DHCP reservation for `PRINTER_IP`.
+includes `192.0.0.0/8`. The printer has a DHCP reservation, so its address doesn't change.
 
 ## Files
 
@@ -91,4 +91,4 @@ video, set it to `False` and restart the container.
 
 - Printer off or Moonraker restarting: the agent shows the printer offline and reconnects
   on its own (moonraker-obico retries with backoff, up to a 120 s watchdog).
-- Printer IP must stay `PRINTER_IP` (DHCP reservation on the router).
+- The printer's IP must not change (DHCP reservation on the router).

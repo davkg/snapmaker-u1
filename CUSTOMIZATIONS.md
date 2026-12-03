@@ -1,5 +1,7 @@
 # Snapmaker U1 — customizations
 
+`PRINTER_IP` and `NAS_IP` below stand for the printer's and the NAS's LAN addresses.
+
 Printer: `PRINTER_IP`, `root` / `snapmaker` (dropbear). The SSH host key and any installed key are
 lost on every reboot (no `/oem/.debug`), so log in with the password:
 `sshpass -p snapmaker ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@PRINTER_IP`.
@@ -231,7 +233,7 @@ again, so every tab switch costs a reconnect. Its camera base class (`assets/cam
 `visibilitychange` listener, `checkPlayback()`, that calls `stopPlayback()` when `document.hidden` is true and
 `startPlayback()` when it isn't. For the `webrtc-camerastreamer` camera, stopping closes the `RTCPeerConnection`.
 
-[`fluidd-webcam-keepalive.user.js`](fluidd-webcam-keepalive.user.js) (Violentmonkey, `@match http://PRINTER_IP/*`)
+[`fluidd-webcam-keepalive.user.js`](fluidd-webcam-keepalive.user.js) (Violentmonkey, `@match` set to the printer's address)
 wraps only that listener:
 
 - **Tab hidden:** the stop is delayed by `GRACE_MS` (15 min). Set it to `Infinity` to never stop.

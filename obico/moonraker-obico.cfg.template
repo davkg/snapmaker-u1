@@ -3,6 +3,7 @@
 # (mounted in the container at /opt/printer_data/config/moonraker-obico.cfg).
 #
 # auth_token is written by the link step (see README.md). Keep it out of git.
+# Replace PRINTER_IP and NAS_IP with your printer's and Obico server's addresses.
 
 [server]
 url = http://NAS_IP:3334

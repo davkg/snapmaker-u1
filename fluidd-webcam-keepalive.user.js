@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fluidd - Keep Webcam Alive in Background
 // @namespace    Violentmonkey Scripts
-// @match        http://PRINTER_IP/*
+// @match        http://printer-ip/*
 // @grant        none
 // @inject-into  page
 // @run-at       document-start
@@ -10,6 +10,8 @@
 // @homepageURL  https://github.com/davkg/snapmaker-u1
 // @description  Stop Fluidd from tearing down the webcam stream (WebRTC, MJPEG, ...) the moment the tab is hidden; keep it alive for a grace period instead
 // ==/UserScript==
+
+// Set @match above to your printer's Fluidd address, e.g. http://192.0.2.10/*
 
 (function () {
     'use strict';

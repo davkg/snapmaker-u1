@@ -2,8 +2,8 @@
 
 My config tweaks, fixes and notes for a Snapmaker U1 running the
 [paxx extended firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware)
-(`2.0.0-paxx12-24`). This is a personal setup, shared in case it helps someone else. Read before copying: addresses
-(`PRINTER_IP` = printer, `NAS_IP` = NAS), spool IDs and slicer preset names are mine.
+(`2.0.0-paxx12-24`). This is a personal setup, shared in case it helps someone else. Read before copying: spool IDs and slicer preset
+names are mine, and `PRINTER_IP` / `NAS_IP` in the files stand for your printer's and NAS's addresses.
 
 **`printer.cfg` stays stock.** Every Klipper change is its own file in `printer_data/config/extended/klipper/`.
 `printer.cfg` includes those files last, and firmware updates leave them alone. Nothing is installed on the printer,
@@ -31,7 +31,7 @@ and `/oem/.debug` stays off.
   connects, so the dashboard doesn't jump.
 - [`fluidd-webcam-keepalive.user.js`](fluidd-webcam-keepalive.user.js): a userscript (Violentmonkey /
   Tampermonkey) that keeps the webcam stream open for 15 minutes after the Fluidd tab is hidden, so switching tabs
-  doesn't force a new WebRTC connection. Change `@match` to your printer's address.
+  doesn't force a new WebRTC connection. Set `@match` to your printer's address.
 
 ### OrcaSlicer ([`orca/`](orca/))
 
@@ -64,3 +64,8 @@ One gotcha if you write your own paxx hooks: **don't put digits in macro names.*
 `Unknown command` line in the log.
 
 No warranty: these changes move the toolhead. Read a macro before you run it on your printer.
+
+## License
+
+MIT for my own files, see [LICENSE](LICENSE). `openrfid/openrfid_user.cfg` (paxx, GPL-3.0) and
+`orca/change_filament_gcode.gcode` (Snapmaker's Orca profile, AGPL-3.0) keep their original licenses.
