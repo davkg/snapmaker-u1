@@ -248,6 +248,17 @@ The script runs in the browser, so nothing on the printer changes. It finds the 
 (`bound checkPlayback`). If a Fluidd update renames it, the script does nothing and Fluidd's normal behavior comes
 back. While the tab is hidden, the printer keeps sending video over Wi-Fi.
 
+## Printer settings (touchscreen)
+
+Set on the printer, not in a file. They are stored in the printer's own settings and are not part of this repo.
+
+- **Spaghetti detection: off** (2026-12-03). Obico's spaghetti detection ([`obico/`](obico/README.md)) is more
+  accurate, so the printer's own camera check is off. The printer's other camera checks are
+  unchanged. Check: `defect_detection.noodle.enable` is `false`.
+- **Air Print Detection: on** (2026-12-03). Uses the filament feeders to check that filament is actually moving
+  while printing, which catches a clog, a spool tangle, or a print running on air. Check: `print_task_config.filament_entangle_detect`
+  is `true` (this looks like the setting behind it; the touchscreen doesn't show the key name).
+
 ## Slicer (OrcaSlicer)
 
 Snapmaker Orca (Snorca) is also used, with stock profiles. Snorca's print dialog sets leveling / flow calibration /
@@ -329,6 +340,8 @@ curl -s 'http://PRINTER_IP:7125/printer/objects/query?extruder=smooth_time&extru
 # Probe samples_tolerance 0.03 on head 1's coil
 curl -s 'http://PRINTER_IP:7125/printer/objects/query?configfile=settings' | python3 -c '
 import json,sys; print(json.load(sys.stdin)["result"]["status"]["configfile"]["settings"]["inductance_coil extruder"]["samples_tolerance"])'
+# Touchscreen settings: spaghetti (noodle) detection off, Air Print Detection (entangle detect) on
+curl -s 'http://PRINTER_IP:7125/printer/objects/query?defect_detection=noodle&print_task_config=filament_entangle_detect'
 # Spool IDs per head (should survive a Klipper restart; OpenRFID's not_present_exporter is off)
 curl -s 'http://PRINTER_IP:7125/printer/objects/query?print_task_config=filament_spool_id'
 # Hooks are callable by name (idle + cold: both print "... skipped", no movement)

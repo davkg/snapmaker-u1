@@ -46,6 +46,11 @@ and `/oem/.debug` stays off.
 - AI failure detection with moonraker-obico running as a Docker container on an Unraid NAS and talking to the
   printer over the LAN. The printer stays stock: no installer, no `/oem/.debug`, and nothing added to `printer.cfg`.
 
+### Printer settings (touchscreen)
+
+- Spaghetti detection **off**, because Obico's is more accurate. Air Print Detection **on**: the filament feeders
+  check that filament is actually moving, which should also catch a spool tangle. See [CUSTOMIZATIONS.md](CUSTOMIZATIONS.md#printer-settings-touchscreen).
+
 ## Docs
 
 - **[CUSTOMIZATIONS.md](CUSTOMIZATIONS.md)**: every change in detail: why it was made, how it was tested, and how to

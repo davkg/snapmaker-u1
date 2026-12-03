@@ -89,6 +89,8 @@ video, set it to `False` and restart the container.
 
 ## Known behavior
 
+- The printer's own spaghetti detection is off on the touchscreen, so Obico is the only one that
+  pauses for spaghetti (Obico's is more accurate).
 - Printer off or Moonraker restarting: the agent shows the printer offline and reconnects
   on its own (moonraker-obico retries with backoff, up to a 120 s watchdog).
 - The printer's IP must not change (DHCP reservation on the router).
