@@ -20,7 +20,8 @@ Last verified 2026-11-13.
   and firmware updates. Exact copies are in [`klipper/`](klipper/).
 - OpenRFID's user override is `printer_data/config/extended/openrfid_user.cfg` (copy in [`openrfid/`](openrfid/)).
 - Nothing is installed on the printer and `/oem/.debug` is not set. Obico runs on the NAS ([`obico/`](obico/README.md)).
-- Slicer changes are OrcaSlicer user presets in `~/Library/Application Support/OrcaSlicer/user/default/`.
+- Slicer changes are OrcaSlicer user presets in `~/Library/Application Support/OrcaSlicer/user/<account id>/`
+  (signed in to an Orca account; `user/default/` holds an older, unsynced copy).
 
 To restore the Klipper files (printer idle): copy them into `/home/lava/printer_data/config/extended/klipper/`
 with `umask 022` and `chown lava:lava` (root's umask is 077 and Klipper runs as `lava`), then restart Klipper
@@ -294,6 +295,13 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   compare against Orca's bundled template after Orca updates. Orca updates don't touch user presets. Checked on
   2.5.0 → 2.5.1 (2026-11-15): all customizations intact, and the bundled U1 profile is unchanged (no Snapmaker
   profile commits, profile version still 02.04.00.20), so the override is still current.
+
+### Process presets
+
+- **Travel speed 300 mm/s** (bundled 500) in every U1 process preset in use, on all 4 extruders. 2026-12-08, for
+  noise: once the Z-hop thump was gone, the 500 mm/s travels were the loudest thing the printer did. Costs a little
+  print time. The tool-change G-code moves at `min(350, travel_speed)`, so tool-change travels also drop to 300.
+  The printer's Klipper limits are unchanged.
 
 ### Filament
 

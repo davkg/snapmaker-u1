@@ -40,6 +40,7 @@ and `/oem/.debug` stays off.
   ~134 mm tall. This is Snapmaker Orca's newer fixed version.
 - Start G-code: `SET_PRINT_PREFERENCES BED_LEVEL=1 TIME_LAPSE_CAMERA=1 FORCE=1`. Orca's bundled commands don't exist
   on this firmware, so Orca jobs got no bed mesh and no timelapse. See [CUSTOMIZATIONS.md](CUSTOMIZATIONS.md#slicer-orcaslicer).
+- Travel speed 300 mm/s (bundled 500) in the process presets: at 500 the travels were the loudest part of a print.
 
 ### Obico, run off the printer ([`obico/`](obico/README.md))
 
