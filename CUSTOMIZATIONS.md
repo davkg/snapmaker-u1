@@ -7,8 +7,8 @@ lost on every reboot (no `/oem/.debug`), so log in with the password:
 `sshpass -p snapmaker ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@PRINTER_IP`.
 Moonraker API: `http://PRINTER_IP:7125` (no auth on LAN). Background on the firmware is in [FIRMWARE-NOTES.md](FIRMWARE-NOTES.md).
 
-Baseline: **paxx extended firmware `2.0.0-paxx12-24`** (Snapmaker base `2.0.0.205_20260914173503`).
-Last verified 2026-11-13.
+Baseline: **paxx extended firmware `2.1.2-paxx12-25`** (pre-release, Snapmaker base `2.1.2.159`), updated from
+`2.0.0-paxx12-24` on 2026-12-14. Last verified 2026-12-14: every file below survived the update unchanged and is loaded.
 
 ## Where the changes live
 
@@ -51,7 +51,7 @@ max_z_velocity: 20    ; stock 30
   prints: the slicer never asks for more than 500 mm/s or 10000 mm/s². `square_corner_velocity` would change every
   print; it's a separate print-quality test if ever wanted.
 
-### 2. Clean break at print end and cancel — `20_print_end_clean_break.cfg` (2026-11-13, revised 2026-11-17)
+### 2. Clean break at print end and cancel — `04_print_end_clean_break.cfg` (2026-11-13, revised 2026-12-14)
 
 Stock `PRINT_END` retracts 2 mm while standing still over the part, then moves straight up to Z 200. That left a
 string/bead on top of the print. Paxx runs every `_PRINT_END_*` / `_CANCEL_PRINT_*` macro at the very start of
@@ -82,6 +82,13 @@ string/bead on top of the print. Paxx runs every `_PRINT_END_*` / `_CANCEL_PRINT
    - Dock path = tool-change path: the firmware moves flat at the current Z (Y to 250, X, then into the dock).
      In by-layer prints nothing is taller than the current layer + our 1 mm lift. In by-object prints both
      slicers' end G-code lifts to the tallest part + 2 mm before `PRINT_END`, as the tool-change G-code does.
+
+**Has to load before `05_pushraker.cfg`**, hence the `04_` prefix (it was `20_` until 2026-12-14). Paxx `2.1.2-paxx12-25`
+added push notifications (pushraker), with its own `_PRINT_END_NTFY` / `_CANCEL_PRINT_NTFY` hooks. When the Print
+complete / cancelled notification includes a camera snapshot, they first lift Z 15 mm straight up so the photo shows the
+part. Hooks run in the order they're loaded, so with the `20_` name that lift came first, with the nozzle still hot: the
+slow vertical pull the clean break is there to avoid. Now the string is broken and the head docked before the lift and
+the snapshot. On a cancel the clean break also goes first, then the lift with the head still out.
 
 It prints `clean break (print_end): … retract 6 mm, … dock` or `clean break (cancel): …` (or `… skipped …`) to the console, so you
 can confirm it ran.
@@ -123,6 +130,8 @@ History:
   `_CLEAN_BREAK` and added the cancel hook. Ran on a 2026-11-17 PETG print: the 3 mm thread shrank to a small ooze
   thread on the nozzle.
 - **v5 (2026-11-17):** print end docks the head immediately after the clean break (step 5); cancel unchanged.
+- **2026-12-14:** renamed from `20_` to `04_` to run before pushraker's hooks; macros unchanged. Load order checked in
+  `klippy.log`; not yet run on a print with the new firmware.
 
 **Status:** v5 not yet confirmed on a print. If a thread still forms, next option: retract PETG to 10 mm total
 (matching its tool change; `print_task_config.filament_type[<head>]` says which heads hold PETG), leaving PLA at
@@ -331,7 +340,8 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   and overhangs of 95% and up. To make PETG fan-free: fan max 0, and turn off forced cooling for overhangs/bridges
   (or keep ~30–50% there only). "SUNLU PETG @System" also runs the fan, if it's ever used on the U1.
 - Confirm the v5 clean break (dock at print end) stops the end-of-print PETG ooze (console: `clean break (print_end): … dock`,
-  then `All extruder is parked`).
+  then `All extruder is parked`). Also check on the first print with `2.1.2-paxx12-25` that this line comes before
+  `pushraker_hook complete`.
 - Use the "Snapmaker PLA SnapSpeed @U1 - Copy" preset in every PLA slot. A 2026-11-14 project still had the system
   preset in slot 1, which brings back Slope Lift and turns pressure advance off for that slot.
 - **Unload still clears a head** with the OpenRFID `not_present_exporter` off: next time a head is unloaded, check
@@ -372,8 +382,8 @@ curl -s 'http://PRINTER_IP:7125/server/gcode_store?count=4'
   `moonraker.log`. Moonraker's `/server/gcode_store` has the most recent ones.
 - Runtime Z limits: `SET_MAX_Z_ACCEL A=<mm/s²>`, `SET_MAX_Z_VELOCITY V=<mm/s>` (Snapmaker additions).
 - Paxx hooks: `_PRINT_START_*` runs after `PRINT_START`, which is the first line of the start G-code (before
-  homing and meshing). `_PRINT_END_*` and `_CANCEL_PRINT_*` run at the start of those macros. Order is
-  alphabetical.
+  homing and meshing). `_PRINT_END_*` and `_CANCEL_PRINT_*` run at the start of those macros. They run in the
+  order Klipper loads them: files in `extended/klipper/` alphabetically, then top to bottom within a file.
 - **Macro names must not contain digits followed by more letters.** Paxx's docs suggest numeric prefixes like
   `_PRINT_END_10_SPOOLMAN`, but Klipper reads a command name only up to the first number, so that runs
   `_PRINT_END_10` (`Unknown command`) and the hook silently never runs. Use letters for ordering if ever needed

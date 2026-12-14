@@ -2,7 +2,7 @@
 
 My config tweaks, fixes and notes for a Snapmaker U1 running the
 [paxx extended firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware)
-(`2.0.0-paxx12-24`). This is a personal setup, shared in case it helps someone else. Read before copying: spool IDs and slicer preset
+(`2.1.2-paxx12-25`). This is a personal setup, shared in case it helps someone else. Read before copying: spool IDs and slicer preset
 names are mine, and `PRINTER_IP` / `NAS_IP` in the files stand for your printer's and NAS's addresses.
 
 **`printer.cfg` stays stock.** Every Klipper change is its own file in `printer_data/config/extended/klipper/`.
@@ -15,8 +15,8 @@ and `/oem/.debug` stays off.
 
 | File | What it does |
 |---|---|
+| [`04_print_end_clean_break.cfg`](klipper/04_print_end_clean_break.cfg) | **Clean break at print end and cancel**, as paxx `_PRINT_END_*` / `_CANCEL_PRINT_*` hooks. Starts cooling the nozzle, lifts and retracts, then snaps the string with a fast travel. At print end it also docks the head right away, like a tool change. Gets rid of the PETG string and ooze that stock `PRINT_END` leaves on top of the part. The `04_` prefix matters: it has to load before paxx's `05_pushraker.cfg` (push notifications), which otherwise lifts the hot nozzle straight up first. |
 | [`10_printer_overrides.cfg`](klipper/10_printer_overrides.cfg) | Quieter Z-hops: `max_z_accel` 200 (stock 500) gets rid of the thump on every Z-hop. Also `max_z_velocity` 20 (stock 30). Probing is unaffected. |
-| [`20_print_end_clean_break.cfg`](klipper/20_print_end_clean_break.cfg) | **Clean break at print end and cancel**, as paxx `_PRINT_END_*` / `_CANCEL_PRINT_*` hooks. Starts cooling the nozzle, lifts and retracts, then snaps the string with a fast travel. At print end it also docks the head right away, like a tool change. Gets rid of the PETG string and ooze that stock `PRINT_END` leaves on top of the part. |
 | [`30_pressure_advance_smoothing.cfg`](klipper/30_pressure_advance_smoothing.cfg) | `pressure_advance_smooth_time` 0.02 s on all four extruders (Klipper default 0.04). |
 | [`40_probe_samples_tolerance.cfg`](klipper/40_probe_samples_tolerance.cfg) | Bed mesh probe `samples_tolerance` 0.03 (stock 0.02), which fixes meshing failing with error 530. |
 
