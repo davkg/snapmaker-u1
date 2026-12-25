@@ -314,8 +314,10 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 
 ### Filament
 
-- **"Snapmaker PLA SnapSpeed @U1 - Copy":** pressure advance enabled (0.02, inherited). Removed the inherited Z-hop
-  height/type overrides (it forced Slope Lift), so the printer's Spiral Lift applies. Retraction 1.2 mm is inherited.
+- **"Snapmaker PLA SnapSpeed @U1 - Copy":** pressure advance enabled, 0.017 for the standard nozzle (2026-12-25; it was
+  0.02, inherited). The value is the printer's own flow calibration from the first print (2026-11-12, head 1, measured
+  0.016941), not a printed test pattern. Removed the inherited Z-hop height/type overrides (it forced Slope Lift), so
+  the printer's Spiral Lift applies. Retraction 1.2 mm is inherited.
 - **"Qidi PETG @U1 0.4 nozzle - Copy"** (inherits "Generic PETG @U1 0.4 nozzle"): pressure advance 0.054,
   flow 0.95, 250 °C.
 
