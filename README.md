@@ -40,6 +40,9 @@ and `/oem/.debug` stays off.
   ~134 mm tall. This is Snapmaker Orca's newer fixed version.
 - Start G-code: `SET_PRINT_PREFERENCES BED_LEVEL=1 TIME_LAPSE_CAMERA=1 FORCE=1`. Orca's bundled commands don't exist
   on this firmware, so Orca jobs got no bed mesh and no timelapse. See [CUSTOMIZATIONS.md](CUSTOMIZATIONS.md#slicer-orcaslicer).
+- [`spool_check.py`](orca/spool_check/spool_check.py): an OrcaSlicer 2.5+ plugin that **stops an upload when a head the
+  print uses is empty or has no Spoolman spool assigned**, and warns right after slicing. See
+  [CUSTOMIZATIONS.md](CUSTOMIZATIONS.md#spool-check-plugin--spool_checkpy-2026-12-25).
 - Travel speed 300 mm/s (bundled 500) in the process presets: at 500 the travels were the loudest part of a print.
 
 ### Obico, run off the printer ([`obico/`](obico/README.md))

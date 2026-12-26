@@ -321,6 +321,43 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
 - **"Qidi PETG @U1 0.4 nozzle - Copy"** (inherits "Generic PETG @U1 0.4 nozzle"): pressure advance 0.054,
   flow 0.95, 250 °C.
 
+### Spool check plugin — `spool_check.py` (2026-12-25)
+
+**Problem:** a print started on a head with no Spoolman spool isn't tracked, and nothing says so. pushraker's "Not
+enough filament" check skips heads without a spool.
+
+[`orca/spool_check/spool_check.py`](orca/spool_check/spool_check.py) reads `filament_spool_id` and `filament_exist`
+(filament loaded) of `print_task_config` from Moonraker and compares them with the filaments the plate uses:
+
+- **After slicing:** a notification in OrcaSlicer, e.g. "Head 3 (PLA) has no Spoolman spool assigned." or "…
+  has no filament loaded."
+- **On upload:** the same check on the G-code. An empty head or missing spool fails the upload before it is queued, so nothing
+  reaches the printer. The slice stays valid: fix it and send again.
+
+It only blocks on a confirmed problem. If the printer can't be reached, the upload goes ahead. Saving G-code to
+disk and other printer models are ignored. To only warn, set `{"block_upload": false}` in the plugin's Config tab.
+
+The printer's address comes from the printer preset (`print_host`), so there is nothing to edit in the file.
+
+**Install:** copy it to `~/Library/Application Support/OrcaSlicer/orca_plugins/spool_check/` and turn it on in
+OrcaSlicer's Plugins dialog. Then pick **Spool Check** under Process > Others > Slicing Pipeline Plugin in **each U1
+process preset** (Advanced mode) and save. A preset without it isn't checked; there is no global default. OrcaSlicer
+asks for network access to the printer on the first slice. That first check is skipped, so allow it and slice again.
+
+**Limits:**
+- Prints started from Fluidd, the touchscreen or Snapmaker Orca aren't checked.
+- Filament N is taken to print on head N.
+- A head counts as loaded if either its own sensor or its feeder detects filament (that's how the firmware sets
+  `filament_exist`), so filament waiting in the feeder isn't reported as empty.
+- The warning after slicing doesn't see filament changes added at a layer. The upload check does.
+- A preset that names the plugin can't slice while the plugin is missing or turned off.
+
+**Tested** 2026-12-25 with OrcaSlicer's bundled Python, a stand-in `orca` module, a real sliced file and the live
+printer. The hooks were checked against the v2.5.4 source: `UploadStarted` is documented but never fired there, so the
+plugin uses the `psGCodePostProcess` step. Confirmed in OrcaSlicer 2.5.4 the same day: with head 3 unassigned, a plate
+using it got the warning after slicing and its upload was refused, and prints not using it went through. The empty-head
+message is only tested outside the app. To see what it did, search OrcaSlicer's `log/debug_*.log` for `Spool Check`.
+
 ### Per print
 
 - Prime tower: rib walls (default) with the **wall filament set to the print's primary material**, so the walls
