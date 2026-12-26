@@ -19,6 +19,7 @@ and `/oem/.debug` stays off.
 | [`10_printer_overrides.cfg`](klipper/10_printer_overrides.cfg) | Quieter Z-hops: `max_z_accel` 200 (stock 500) gets rid of the thump on every Z-hop. Also `max_z_velocity` 20 (stock 30). Probing is unaffected. |
 | [`30_pressure_advance_smoothing.cfg`](klipper/30_pressure_advance_smoothing.cfg) | `pressure_advance_smooth_time` 0.02 s on all four extruders (Klipper default 0.04). |
 | [`40_probe_samples_tolerance.cfg`](klipper/40_probe_samples_tolerance.cfg) | Bed mesh probe `samples_tolerance` 0.03 (stock 0.02), which fixes meshing failing with error 530. |
+| [`50_nozzle_wipe_check.cfg`](klipper/50_nozzle_wipe_check.cfg) | **Cancels a print when the nozzle looks dirty** just before bed leveling: the second nozzle-wipe touch should read lower than the first. Plastic on the nozzle gives an even mesh but a first layer that is too high. |
 
 ### RFID / Spoolman ([`openrfid/`](openrfid/))
 

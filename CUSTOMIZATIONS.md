@@ -174,6 +174,24 @@ samples_tolerance: 0.03   ; stock 0.020
 - First applied by editing `printer.cfg` directly, then moved here the same day. `printer.cfg` is back to stock 0.020
   (identical to the origin copy again); the pre-move copy is `/home/lava/printer.cfg.tol030.bak`.
 
+### 5. Nozzle wipe check — `50_nozzle_wipe_check.cfg` (2026-12-26)
+
+Cancels a print when the nozzle looks dirty just before homing and leveling.
+
+- **Problem:** now and then a first layer was evenly a little too high. The likely cause is plastic on the nozzle of the
+  head that starts the print (that head does the wiping, homing and meshing). It adds the same height to every touch, so
+  the mesh looks even. It melts away at print temperature and leaves the nozzle too far from the bed.
+- **Check:** the start G-code's two wipe stages each touch the bed once (`PROBE_BED_CONTACT`). The second touch normally
+  reads lower than the first. If it doesn't, the macro raises an error with `"action": "cancel"`, and the firmware runs
+  its own `CANCEL_PRINT`. Nothing has been printed on the plate at that point.
+- **Evidence:** 24 prints in the logs, 2026-12-09 to 2026-12-26. 22 read 0.008 mm or more lower. The two that read higher
+  (+0.006 and +0.028 mm) were prints with a bad first layer.
+- **Limits:** the margin is thin, and heads 1 and 2 have few prints to compare with, so a false cancel is possible. Turn
+  it off until the next Klipper restart with
+  `SET_GCODE_VARIABLE MACRO=_NOZZLE_WIPE_CHECK VARIABLE=enabled VALUE=False`.
+- Each print logs a console line: `nozzle wipe check: second touch … mm vs first, ok` (or `CANCEL`).
+- Not yet confirmed: a real cancel on the printer, and how the touchscreen shows the message.
+
 ## RFID / Spoolman (OpenRFID + SpoolLink)
 
 Tags are read by paxx's OpenRFID service, not Snapmaker's built-in reader (the paxx tweak
