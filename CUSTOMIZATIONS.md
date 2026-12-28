@@ -176,21 +176,28 @@ samples_tolerance: 0.03   ; stock 0.020
 
 ### 5. Nozzle wipe check — `50_nozzle_wipe_check.cfg` (2026-12-26)
 
-Cancels a print when the nozzle looks dirty just before homing and leveling.
+Looks for a dirty nozzle just before homing and leveling. **Logging only since 2026-12-27** (`variable_limit: 1.0`); it
+first ran as a cancel (`0.0`).
 
 - **Problem:** now and then a first layer was evenly a little too high. The likely cause is plastic on the nozzle of the
   head that starts the print (that head does the wiping, homing and meshing). It adds the same height to every touch, so
   the mesh looks even. It melts away at print temperature and leaves the nozzle too far from the bed.
 - **Check:** the start G-code's two wipe stages each touch the bed once (`PROBE_BED_CONTACT`). The second touch normally
-  reads lower than the first. If it doesn't, the macro raises an error with `"action": "cancel"`, and the firmware runs
+  reads lower than the first. If it is higher by `limit` or more, the macro raises an error with `"action": "cancel"`, and the firmware runs
   its own `CANCEL_PRINT`. Nothing has been printed on the plate at that point.
 - **Evidence:** 24 prints in the logs, 2026-12-09 to 2026-12-26. 22 read 0.008 mm or more lower. The two that read higher
   (+0.006 and +0.028 mm) were prints with a bad first layer.
-- **Limits:** the margin is thin, and heads 1 and 2 have few prints to compare with, so a false cancel is possible. Turn
-  it off until the next Klipper restart with
-  `SET_GCODE_VARIABLE MACRO=_NOZZLE_WIPE_CHECK VARIABLE=enabled VALUE=False`.
-- Each print logs a console line: `nozzle wipe check: second touch … mm vs first, ok` (or `CANCEL`).
-- Not yet confirmed: a real cancel on the printer, and how the touchscreen shows the message.
+- **Why logging only:** on 2026-12-27 it cancelled the same PETG print on head 4 twice (+0.037 and +0.046 mm). A third run
+  read +0.032 mm (first layer inconclusive). The fourth read -0.476 mm with nothing cleaned or reseated, and its first
+  layer was good. One touch at head 4's second wipe spot (X235.5 Y276.5) isn't reliable enough to cancel a print.
+- **Next idea:** touch each spot several times and cancel only if the readings agree. To cancel again until the next
+  Klipper restart: `SET_GCODE_VARIABLE MACRO=_NOZZLE_WIPE_CHECK VARIABLE=limit VALUE=0.0`.
+- **Touchscreen text** is built in and chosen by error code. `0003-0530-0002-0008` shows "Calibration Anomaly", which
+  mentions residual material on the nozzle. Without a code it shows "System Anomaly". The firmware uses the same code
+  for its own failed Z probing; the pushraker notification has the exact reason.
+- Each print logs a console line: `nozzle wipe check: second touch … mm vs first, ok` (or `CANCEL`). While logging only,
+  it says `ok` whatever the number.
+- Cancelling works: confirmed on the printer 2026-12-27 (bed drops, heaters off, print listed as cancelled).
 
 ## RFID / Spoolman (OpenRFID + SpoolLink)
 
