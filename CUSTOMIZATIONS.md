@@ -285,6 +285,20 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   (`cannot start, not enabled!`). Both Orca prints before the fix had no mesh and no timelapse. `FORCE=1` is required
   while printing (otherwise error 531 stops the print). Confirmed on a 2026-11-14 PETG print: 4×4 adaptive mesh
   over the part, and a timelapse was recorded (`/userdata/.tmp_timelapse/<date>/*.mp4`).
+- **Start G-code, middle touch** (2026-12-27): just before the second `G28 Z`, measurement only (the `G28 Z` after it
+  sets the zero). It touches the same spot as the first homing, for the Z drift total under Open items. Adds about 17 s.
+  Moves to Y250 first because the nozzle is at the back edge after the wipe.
+
+  ```gcode
+  ; Z drift measurement, logging only. The next G28 Z sets the zero.
+  RESPOND MSG="z drift: middle touch"
+  G0 Y250 F10000
+  G0 X140 Y140
+  PROBE PROBE_SPEED=5 PROBE_FAST_SPEED=5 SAMPLES=2 SAMPLES_TOLERANCE=0.1
+  G0 Z5
+  PROBE SAMPLES=3 SAMPLES_TOLERANCE=0.1
+  G0 Z5
+  ```
 - With leveling on, the bundled profile's mesh is adaptive: Orca writes the first-layer area (prime tower
   included) into `BED_MESH_CALIBRATE mesh_min=… mesh_max=… PROBE_COUNT=… ADAPTIVE=0 ADAPTIVE_MARGIN=0`
   (`ADAPTIVE=0` stops Klipper recalculating it). Snorca's start G-code always meshes the full bed (11×11).
@@ -386,7 +400,12 @@ message is only tested outside the app. To see what it did, search OrcaSlicer's 
   `total = (home1 - 299) + (home2 - 299)`, from the last `probe at` line of each homing, then corrected for plate shape.
   - 25 prints, 2026-12-09 to 2026-12-27: the two with a high first layer (one of them less certain) are at +0.098 and
     +0.088 mm. PETG is at -0.031 to +0.055 mm, other PLA at -0.051 to +0.030 mm.
-  - Not proven: only two bad prints, and the signal was picked after seeing the data. PETG may need its own cutoff.
+  - Since 2026-12-27 the start G-code also touches X140 Y140 after the wipe, which needs no plate shape correction:
+    `total = (home1 - 299) + (last middle touch + 0.1)`. On the first two prints it agreed with the first formula to
+    about 0.01 mm: PETG +0.072 (first formula +0.067, the highest PETG so far), PLA +0.010 (-0.001).
+    Both had a good first layer.
+  - Not proven: only two bad prints, and the signal was picked after seeing the data. PETG reads higher than PLA,
+    so judge them separately. No bad PETG print has been seen yet.
   - Next: add new prints before the logs rotate (`gui.log` goes back about 16 days) and note how each first layer looked.
     Build a check only if a new bad print also lands near +0.09 mm while good ones stay low.
   - If it happens again, look at the starting head's nozzle before cleaning it.
