@@ -376,10 +376,20 @@ message is only tested outside the app. To see what it did, search OrcaSlicer's 
   little too high. Plastic on the nozzle that does the homing and meshing is the suspect, not proven. The check compared
   the two nozzle wipe touches and cancelled if the second was higher. They are at different spots, and on head 4 the
   difference went from about +0.04 to -0.48 mm with nothing cleaned or reseated, on a print with a good first layer.
-  If it happens again, look at the starting head's nozzle before cleaning it. The macro is in git history (`1eb2537`).
+  The macro is in git history (`1eb2537`). A better candidate is under Open items.
 
 ## Open items
 
+- **First layer now and then evenly too high: testing a better signal** (2026-12-27, from logs only, nothing installed).
+  The start sequence homes Z twice, before and after the nozzle wipe, and each homing is measured from the touch before
+  it. Adding the two shows how far the zero drifted since the start of the print:
+  `total = (home1 - 299) + (home2 - 299)`, from the last `probe at` line of each homing, then corrected for plate shape.
+  - 25 prints, 2026-12-09 to 2026-12-27: the two with a high first layer (one of them less certain) are at +0.098 and
+    +0.088 mm. PETG is at -0.031 to +0.055 mm, other PLA at -0.051 to +0.030 mm.
+  - Not proven: only two bad prints, and the signal was picked after seeing the data. PETG may need its own cutoff.
+  - Next: add new prints before the logs rotate (`gui.log` goes back about 16 days) and note how each first layer looked.
+    Build a check only if a new bad print also lands near +0.09 mm while good ones stay low.
+  - If it happens again, look at the starting head's nozzle before cleaning it.
 - **PETG part fan.** "Generic PETG @U1" turns the part fan on: 0–40% for layers under 20 s, and 100% for bridges
   and overhangs of 95% and up. To make PETG fan-free: fan max 0, and turn off forced cooling for overhangs/bridges
   (or keep ~30–50% there only). "SUNLU PETG @System" also runs the fan, if it's ever used on the U1.
