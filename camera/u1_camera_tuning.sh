@@ -13,7 +13,7 @@
 set -uo pipefail
 
 CONF="${CONF:-/boot/config/plugins/user.scripts/scripts/u1_camera_tuning/u1.conf}"
-STATE="${STATE:-/var/tmp/u1_camera_tuning.state}"
+STATE="${STATE:-/run/u1_camera_tuning/state}"
 NOTIFY="${NOTIFY:-/usr/local/emhttp/webGui/scripts/notify}"
 FORCE="${FORCE:-0}"
 TAG=u1_camera_tuning
@@ -26,6 +26,8 @@ problem() { log "PROBLEM: $*"; "$NOTIFY" -e "Snapmaker U1" -s "Camera tuning not
 exec 9>"/var/lock/$TAG.lock"
 flock -n 9 || exit 0
 
+mkdir -p -m 700 "$(dirname "$STATE")"
+
 PRINTER_IP="" PRINTER_PASSWORD=""
 [ -r "$CONF" ] && . "$CONF"
 [ -n "$PRINTER_IP" ] && [ -n "$PRINTER_PASSWORD" ] || { log "PRINTER_IP or PRINTER_PASSWORD missing in $CONF"; exit 1; }
@@ -33,12 +35,14 @@ API="http://$PRINTER_IP:7125"
 
 # Printer off or still booting: try again on the next run.
 up=$(curl -sf -m 5 "$API/machine/proc_stats" | jq -r '.result.system_uptime // empty | floor' 2>/dev/null)
-[ -n "$up" ] && [ "$up" -ge "$MIN_UPTIME" ] || exit 0
+[[ $up =~ ^[0-9]{1,10}$ ]] && [ "$up" -ge "$MIN_UPTIME" ] || exit 0
 boot=$(( $(date +%s) - up ))
 
 # State: boot time of the last boot that is dealt with, and SSH failures in a row.
 done_boot=0 fails=0
 [ -r "$STATE" ] && read -r done_boot fails < "$STATE"
+[[ $done_boot =~ ^[0-9]{1,12}$ ]] || done_boot=0
+[[ $fails =~ ^[0-9]{1,6}$ ]] || fails=0
 diff=$(( boot - done_boot ))
 [ "$FORCE" = 1 ] || [ "${diff#-}" -ge 60 ] || exit 0
 
@@ -56,8 +60,8 @@ chmod 700 "$askpass"
 
 remote_script() { cat <<'REMOTE'
 umask 022
-D=/tmp/u1_camera_tuning
-mkdir -p $D
+D=/run/u1_camera_tuning     # /run is writable by root only, unlike /tmp
+mkdir -p -m 700 $D
 cat > $D/tune.py <<'PY'
 """Edit the stock ISP tuning: natural sharpening without halos, and a slightly darker brightness target."""
 import json
@@ -87,7 +91,7 @@ json.dump(iq, open(sys.argv[2], "w"), separators=(",", ":"))
 PY
 cat > $D/run.sh <<'RUN'
 # Exit codes: 0 applied, 10 already applied, 11 busy, 12 files changed by a firmware update, 13 failed, back to stock
-D=/tmp/u1_camera_tuning
+D=/run/u1_camera_tuning
 IQ=/etc/iqfiles/gc2053_default_JX8006.json
 INIT=/etc/init.d/S99v4l2-mpp-mipi
 AIQ=/etc/init.d/S40rkaiq_3A
@@ -123,7 +127,7 @@ trap 'exit 13' INT TERM HUP
 # The untouched firmware files stay visible under /overlay.
 if [ "$(md5sum < /overlay$IQ | cut -d' ' -f1)" != $STOCK_MD5 ]; then echo "the stock camera tuning file changed"; exit 12; fi
 if [ "$(grep -c -- '--jpeg-quality 7 ' /overlay$INIT)" != 1 ]; then echo "the camera start script changed"; exit 12; fi
-python3 $D/tune.py /overlay$IQ $D/tuned.json || { echo "could not edit the tuning file"; exit 12; }
+python3 -I $D/tune.py /overlay$IQ $D/tuned.json || { echo "could not edit the tuning file"; exit 12; }
 sed "s/--jpeg-quality 7 /--jpeg-quality $QUALITY /" /overlay$INIT > $D/init
 sh -n $D/init || exit 12
 if cmp -s $D/tuned.json $IQ && cmp -s $D/init $INIT && [ "$(running_quality $QUALITY)" -ge 1 ]; then echo "already applied"; exit 10; fi
@@ -157,7 +161,8 @@ for _ in 1 2 3 4 5 6; do    # the printer's SSH server refuses a good password n
 done
 
 code=$(sed -n 's/^EXIT \([0-9]*\).*/\1/p' <<< "$out" | tail -1)
-msg=$(grep -v '^EXIT ' <<< "$out" | paste -sd ';' | sed 's/;/; /g')
+# Plain characters only: this text ends up in the log and in the Unraid web UI.
+msg=$(grep -v '^EXIT ' <<< "$out" | paste -sd ';' | sed 's/;/; /g' | tr -cd 'A-Za-z0-9 .,;:_/-' | cut -c1-300)
 
 case "$code" in
   0)  log "Applied: $msg"; echo "$boot 0" > "$STATE" ;;
