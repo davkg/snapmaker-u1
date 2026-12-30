@@ -260,6 +260,18 @@ The script runs in the browser, so nothing on the printer changes. It finds the 
 (`bound checkPlayback`). If a Fluidd update renames it, the script does nothing and Fluidd's normal behavior comes
 back. While the tab is hidden, the printer keeps sending video over Wi-Fi.
 
+## Camera tuning (2026-12-29)
+
+Details and install steps: [`camera/README.md`](camera/README.md). Notes from tuning it:
+
+- Stock sharpening draws white outlines and its smoothing hides faint surface lines. With no smoothing at all, noise gets
+  sharpened into a "squiggly worms" pattern. Half of stock's smoothing is the best balance.
+- JPEG quality 7 hides about 70% of the grain in dark areas, so compare settings at quality 10.
+- Temporal and color denoise have to stay on. The ISP's "HDR" mode adds a crosshatch pattern.
+- Rejected: stacking RAW frames (works, but the tuned ISP gets close enough) and shifting Z between frames (1–5% gain).
+- Obico fetches one snapshot every 10 s while printing, so quality 9 costs about 0.5 Mbit/s.
+- Tested on still objects with overhead light. Not yet tested: a real print, and a dark room.
+
 ## Printer settings (touchscreen)
 
 Set on the printer, not in a file. They are stored in the printer's own settings and are not part of this repo.
@@ -285,6 +297,11 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   (`cannot start, not enabled!`). Both Orca prints before the fix had no mesh and no timelapse. `FORCE=1` is required
   while printing (otherwise error 531 stops the print). Confirmed on a 2026-11-14 PETG print: 4×4 adaptive mesh
   over the part, and a timelapse was recorded (`/userdata/.tmp_timelapse/<date>/*.mp4`).
+- **Start G-code, chamber LED at 50%** (2026-12-29): `SET_LED LED=cavity_led WHITE=0.5` right after `DETECT_BED_PLATE`.
+  `DEFECT_DETECTION_START` and `TIMELAPSE_START` both switch the LED to 100%, which blows out the right side of the
+  plate in camera pictures. LED off is the most even with the overhead light on (clipped pixels went from 7–10% to
+  1.3%, empty bed), but black prints come out too dark. 50% lights them well, at the cost of blue reflections on shiny
+  filament. The line comes after the camera's bed check, so that still has full light. Not yet confirmed on a print.
 - **Start G-code, middle touch** (2026-12-27): just before the second `G28 Z`, measurement only (the `G28 Z` after it
   sets the zero). It touches the same spot as the first homing, for the Z drift total under Open items. Adds about 17 s.
   Moves to Y250 first because the nozzle is at the back edge after the wipe.

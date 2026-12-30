@@ -50,6 +50,11 @@ and `/oem/.debug` stays off.
 - AI failure detection with moonraker-obico running as a Docker container on an Unraid NAS and talking to the
   printer over the LAN. The printer stays stock: no installer, no `/oem/.debug`, and nothing added to `printer.cfg`.
 
+### Camera tuning, applied from the NAS ([`camera/`](camera/README.md))
+
+- More natural photos and live view: softer sharpening without halos, fewer blown highlights, and JPEG quality 9 for
+  snapshots. A scheduled script on the NAS reapplies it after each printer reboot, only when the printer is idle.
+
 ### Printer settings (touchscreen)
 
 - Spaghetti detection **off**, because Obico's is more accurate. Air Print Detection **on**: the filament feeders
