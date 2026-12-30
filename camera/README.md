@@ -19,11 +19,19 @@ It edits the printer's own files, so no Snapmaker file is copied into this repo.
 | Cap on strong edges (`hf_clip`, `hf_clip_neg`) | 1 | × 0.16 (removes the halos) |
 | Smoothing before sharpening (`pbf_ratio`, `prefilter_sigma`) | 0.6–0.7, 1 | 0.35, 0.7 |
 | Detail filter (`hfBilateralFilter_sigma`) | 1 | 0.5 |
-| Brightness target (`DySetpoint`) | 1 | × 0.8 (fewer blown highlights) |
+| Auto brightness area (`AecGridWeight`) | whole picture | ignores the LED-lit front right corner of the plate |
+| Auto brightness dead zone (`ToleranceIn`, `ToleranceOut`) | 10%, 15% | 2%, 4% |
+| Contrast (`Gamma_curve`) | stock curve | mild S-curve: darker shadows, highlights almost unchanged |
+| White balance (`wb_v32`) | automatic | fixed: red 1.452, blue 2.355 |
 | Snapshot JPEG quality | 7 | 9 (about 170 kB → 500–600 kB) |
 
-The first five are in `/etc/iqfiles/gc2053_default_JX8006.json` and affect the live view too. JPEG quality is in
+All but the JPEG quality are in `/etc/iqfiles/gc2053_default_JX8006.json` and affect the live view too. JPEG quality is in
 `/etc/init.d/S99v4l2-mpp-mipi`. Denoising stays stock.
+
+**The white balance is matched to one light setup:** chamber LED at 50% plus warm room light. Automatic turned everything
+orange whenever the teal plate filled the picture. With other lighting (daylight, LED off or at 100%), colors will be off.
+To match your own light, change `mwbGain` in the script: raise the first number for more red, the last for more blue, and
+both together for less green.
 
 ## How it works
 

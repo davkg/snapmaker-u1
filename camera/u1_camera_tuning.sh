@@ -63,15 +63,40 @@ umask 022
 D=/run/u1_camera_tuning     # /run is writable by root only, unlike /tmp
 mkdir -p -m 700 $D
 cat > $D/tune.py <<'PY'
-"""Edit the stock ISP tuning: natural sharpening without halos, and a slightly darker brightness target."""
+"""Edit the stock ISP tuning: natural sharpening without halos, brightness, contrast, and a fixed white balance."""
 import json
+import math
 import sys
 
 iq = json.load(open(sys.argv[1]))
 isp = iq["main_scene"][0]["sub_scene"][0]["scene_isp32"]
 
-setpoint = isp["ae_calib"]["LinearAeCtrl"]["DySetpoint"]
-setpoint["DySetpoint"] = [round(v * 0.8, 2) for v in setpoint["DySetpoint"]]    # brightness target 80%
+# Auto brightness: ignore the LED-lit front right corner of the plate (15x15 zones, row by row), and settle within 2-4%
+# of the target. Stock's 10-15% leaves the same scene brighter or darker depending on what came before.
+ae = isp["ae_calib"]
+for row in range(9, 15):
+    for col in range(10, 15):
+        ae["CommCtrl"]["AecGridWeight"][row * 15 + col] = 0
+ae["LinearAeCtrl"]["ToleranceIn"] = 2
+ae["LinearAeCtrl"]["ToleranceOut"] = 4
+
+
+def add_contrast(y, shadows=0.25, highlights=0.08):
+    """Mild S-curve on 0..1: darker shadows, steeper midtones, highlights almost unchanged."""
+    t = min(max((y - 0.35) / 0.3, 0), 1)
+    t = t * t * (3 - 2 * t)
+    return y - (shadows + (highlights - shadows) * t) * math.sin(2 * math.pi * y) / (2 * math.pi)
+
+
+gamma = isp["agamma_calib_v11"]["GammaTuningPara"]
+gamma["Gamma_curve"] = [int(round(add_contrast(v / 4095) * 4095)) for v in gamma["Gamma_curve"]]
+
+# Automatic white balance turns everything orange when the teal plate fills the picture. These red and blue gains suit
+# the chamber LED at 50% plus warm room light.
+wb = isp["wb_v32"]
+wb["control"]["mode"] = "CALIB_WB_MODE_MANUAL"
+wb["manualPara"]["mode"] = "CALIB_MWB_MODE_WBGAIN"
+wb["manualPara"]["cfg"]["mwbGain"] = [1.452, 1, 1, 2.355]                       # R, Gr, Gb, B
 
 for setting in isp["sharp_v33"]["TuningPara"]["Setting"]:
     for iso in setting["Tuning_ISO"]:

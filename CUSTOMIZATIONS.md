@@ -269,8 +269,18 @@ Details and install steps: [`camera/README.md`](camera/README.md). Notes from tu
 - JPEG quality 7 hides about 70% of the grain in dark areas, so compare settings at quality 10.
 - Temporal and color denoise have to stay on. The ISP's "HDR" mode adds a crosshatch pattern.
 - Rejected: stacking RAW frames (works, but the tuned ISP gets close enough) and shifting Z between frames (1–5% gain).
+- White balance is fixed (2026-12-30), because automatic turned orange with the plate in view. The room light is warm and
+  the LED is blue, so no setting makes both neutral. Reference: the white of the QR sticker on the toolhead, measured in
+  a RAW capture at LED 50%, then a little less green by eye. The white toolhead cover was a worse reference: its left
+  side came out too blue, its right side too warm.
+- Brightness (2026-12-30): with the plate up, stock metering makes everything else about 3x darker. Metering on the plate
+  or nozzle would be darker still. Ignoring the LED-lit corner brightens it by about 12%. The brightness target is back
+  at stock (it was 80% for a day).
+- Contrast (2026-12-30): a tone curve, because the ISP's own contrast setting doubles the blown-out area. Mild, because
+  stronger curves hide detail in black prints.
 - Obico fetches one snapshot every 10 s while printing, so quality 9 costs about 0.5 Mbit/s.
-- Tested on still objects with overhead light. Not yet tested: a real print, and a dark room.
+- Sharpening and white balance look good on a real print. Not yet tested: the new brightness and contrast on a real
+  print or with the plate low, and a dark room.
 
 ## Printer settings (touchscreen)
 
