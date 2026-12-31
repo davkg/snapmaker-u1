@@ -264,6 +264,8 @@ back. While the tab is hidden, the printer keeps sending video over Wi-Fi.
 
 Details and install steps: [`camera/README.md`](camera/README.md). Notes from tuning it:
 
+- **Tuned for the room the printer is in, which is lit:** warm overhead light, plus the chamber LED at 50%. In a dark
+  room or in different light, expect to retune the white balance and brightness.
 - Stock sharpening draws white outlines and its smoothing hides faint surface lines. With no smoothing at all, noise gets
   sharpened into a "squiggly worms" pattern. Half of stock's smoothing is the best balance.
 - JPEG quality 7 hides about 70% of the grain in dark areas, so compare settings at quality 10.
@@ -279,8 +281,6 @@ Details and install steps: [`camera/README.md`](camera/README.md). Notes from tu
 - Contrast (2026-12-30): a tone curve, because the ISP's own contrast setting doubles the blown-out area. Mild, because
   stronger curves hide detail in black prints.
 - Obico fetches one snapshot every 10 s while printing, so quality 9 costs about 0.5 Mbit/s.
-- Sharpening and white balance look good on a real print. Not yet tested: the new brightness and contrast on a real
-  print or with the plate low, and a dark room.
 
 ## Printer settings (touchscreen)
 
