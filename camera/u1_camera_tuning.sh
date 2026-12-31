@@ -65,7 +65,6 @@ mkdir -p -m 700 $D
 cat > $D/tune.py <<'PY'
 """Edit the stock ISP tuning: natural sharpening without halos, brightness, contrast, and a fixed white balance."""
 import json
-import math
 import sys
 
 iq = json.load(open(sys.argv[1]))
@@ -80,23 +79,25 @@ for row in range(9, 15):
 ae["LinearAeCtrl"]["ToleranceIn"] = 2
 ae["LinearAeCtrl"]["ToleranceOut"] = 4
 
+# Expose at 70% to protect the highlights. The tone curve below brings the midtones back to where they were.
+setpoint = ae["LinearAeCtrl"]["DySetpoint"]
+setpoint["DySetpoint"] = [round(v * 0.7, 2) for v in setpoint["DySetpoint"]]
 
-def add_contrast(y, shadows=0.25, highlights=0.08):
-    """Mild S-curve on 0..1: darker shadows, steeper midtones, highlights almost unchanged."""
-    t = min(max((y - 0.35) / 0.3, 0), 1)
-    t = t * t * (3 - 2 * t)
-    return y - (shadows + (highlights - shadows) * t) * math.sin(2 * math.pi * y) / (2 * math.pi)
-
-
-gamma = isp["agamma_calib_v11"]["GammaTuningPara"]
-gamma["Gamma_curve"] = [int(round(add_contrast(v / 4095) * 4095)) for v in gamma["Gamma_curve"]]
+# Tone curve: deeper shadows than stock for contrast, and a soft roll-off near white. It is matched to the 70% above, so
+# change both together.
+isp["agamma_calib_v11"]["GammaTuningPara"]["Gamma_curve"] = [
+    0, 6, 12, 18, 24, 30, 35, 41, 47, 59, 71, 82, 93,
+    115, 137, 158, 179, 221, 262, 301, 339, 414, 487, 559, 628, 762,
+    889, 1013, 1130, 1355, 1563, 1761, 1928, 2214, 2433, 2626, 2806, 3118, 3374,
+    3580, 3741, 3864, 3954, 4016, 4056, 4080, 4091, 4095, 4095,
+]
 
 # Automatic white balance turns everything orange when the teal plate fills the picture. These red and blue gains suit
-# the chamber LED at 50% plus warm room light.
+# the chamber LED at 100% plus warm room light.
 wb = isp["wb_v32"]
 wb["control"]["mode"] = "CALIB_WB_MODE_MANUAL"
 wb["manualPara"]["mode"] = "CALIB_MWB_MODE_WBGAIN"
-wb["manualPara"]["cfg"]["mwbGain"] = [1.452, 1, 1, 2.355]                       # R, Gr, Gb, B
+wb["manualPara"]["cfg"]["mwbGain"] = [1.509, 1, 1, 2.172]                       # R, Gr, Gb, B
 
 for setting in isp["sharp_v33"]["TuningPara"]["Setting"]:
     for iso in setting["Tuning_ISO"]:

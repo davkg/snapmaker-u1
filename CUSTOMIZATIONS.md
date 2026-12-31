@@ -264,7 +264,7 @@ back. While the tab is hidden, the printer keeps sending video over Wi-Fi.
 
 Details and install steps: [`camera/README.md`](camera/README.md). Notes from tuning it:
 
-- **Tuned for the room the printer is in, which is lit:** warm overhead light, plus the chamber LED at 50%. In a dark
+- **Tuned for the room the printer is in, which is lit:** warm overhead light, plus the chamber LED at 100%. In a dark
   room or in different light, expect to retune the white balance and brightness.
 - Stock sharpening draws white outlines and its smoothing hides faint surface lines. With no smoothing at all, noise gets
   sharpened into a "squiggly worms" pattern. Half of stock's smoothing is the best balance.
@@ -273,12 +273,13 @@ Details and install steps: [`camera/README.md`](camera/README.md). Notes from tu
 - Rejected: stacking RAW frames (works, but the tuned ISP gets close enough) and shifting Z between frames (1–5% gain).
 - White balance is fixed (2026-12-30), because automatic turned orange with the plate in view. The room light is warm and
   the LED is blue, so no setting makes both neutral. Reference: the white of the QR sticker on the toolhead, measured in
-  a RAW capture at LED 50%, then a little less green by eye. The white toolhead cover was a worse reference: its left
+  a RAW capture, then a little less green by eye. The white toolhead cover was a worse reference: its left
   side came out too blue, its right side too warm.
-- Brightness (2026-12-30): with the plate up, stock metering makes everything else about 3x darker. Metering on the plate
-  or nozzle would be darker still. Ignoring the LED-lit corner brightens it by about 12%. The brightness target is back
-  at stock (it was 80% for a day).
-- Contrast (2026-12-30): a tone curve, because the ISP's own contrast setting doubles the blown-out area. Mild, because
+- Brightness: with the plate up, stock metering makes everything else about 3x darker. Metering on the plate or nozzle
+  would be darker still. Ignoring the LED-lit corner helps, most of all with the LED at 100%.
+- Highlights (2026-12-31): at LED 100% the glare is partly lost in the sensor itself, so a curve alone can't bring it
+  back. Exposing at 70% and lifting the midtones with the tone curve does, for slightly more grain. 55% adds little.
+- Contrast: also in the tone curve, because the ISP's own contrast setting doubles the blown-out area. Mild, because
   stronger curves hide detail in black prints.
 - Obico fetches one snapshot every 10 s while printing, so quality 9 costs about 0.5 Mbit/s.
 
@@ -307,11 +308,10 @@ timelapse per job; Orca has no dialog, so Orca jobs reach the printer with all t
   (`cannot start, not enabled!`). Both Orca prints before the fix had no mesh and no timelapse. `FORCE=1` is required
   while printing (otherwise error 531 stops the print). Confirmed on a 2026-11-14 PETG print: 4×4 adaptive mesh
   over the part, and a timelapse was recorded (`/userdata/.tmp_timelapse/<date>/*.mp4`).
-- **Start G-code, chamber LED at 50%** (2026-12-29): `SET_LED LED=cavity_led WHITE=0.5` right after `DETECT_BED_PLATE`.
-  `DEFECT_DETECTION_START` and `TIMELAPSE_START` both switch the LED to 100%, which blows out the right side of the
-  plate in camera pictures. LED off is the most even with the overhead light on (clipped pixels went from 7–10% to
-  1.3%, empty bed), but black prints come out too dark. 50% lights them well, at the cost of blue reflections on shiny
-  filament. The line comes after the camera's bed check, so that still has full light. Not yet confirmed on a print.
+- **Chamber LED stays at 100%** (2026-12-31): `DEFECT_DETECTION_START` and `TIMELAPSE_START` set it, no extra line needed.
+  From 2026-12-29 to 2026-12-31 a `SET_LED LED=cavity_led WHITE=0.5` line after `DETECT_BED_PLATE` dimmed it to 50% to
+  limit glare. It's removed because the camera is now tuned for 100% (see Camera tuning), which also lights black prints
+  better. Files sliced in between still dim it and look too warm.
 - **Start G-code, middle touch** (2026-12-27): just before the second `G28 Z`, measurement only (the `G28 Z` after it
   sets the zero). It touches the same spot as the first homing, for the Z drift total under Open items. Adds about 17 s.
   Moves to Y250 first because the nozzle is at the back edge after the wipe.
