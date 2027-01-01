@@ -166,11 +166,15 @@ samples_tolerance: 0.03   ; stock 0.020
 ```
 
 - Bed meshing could fail with the stock 0.02: `!! Probe samples exceed samples_tolerance` (error 530, last seen in
-  `gui.log` 2026-12-03 01:52 UTC), which stops the mesh even after `samples_tolerance_retries: 10`. Each point takes
-  4 samples (averaged), and the spread of those 4 has to be within the tolerance.
-- Only `[inductance_coil extruder]` (head 1's probe, the one that meshes) sets `samples_tolerance` in `printer.cfg`;
-  the other three heads' coil sections don't, so they're left alone. `samples`, `samples_result` and the retries
-  stay stock.
+  `gui.log` 2026-12-03 01:52 UTC), which stops the mesh even after `samples_tolerance_retries: 10`. Each mesh point
+  takes 3 samples (averaged; `samples: 3` in `[bed_mesh]` overrides the coil section's 4), and the spread of those 3
+  has to be within the tolerance.
+- The head that starts the print does the homing and meshing, not always head 1. Only `[inductance_coil extruder]`
+  sets `samples_tolerance` in `printer.cfg`, but the value appears to apply to every head: head 4 has retried at a
+  spread of 0.041, which the 0.1 default would have let through. `samples`, `samples_result` and the retries stay
+  stock.
+- Measured 2026-12-31 over 31 meshes (640 points, Dec 16-31, heads 1, 3 and 4): median spread 0.012, 95% under 0.016,
+  worst 0.027. One point was over the stock 0.02, none over 0.03, and no mesh point needed a retry.
 - First applied by editing `printer.cfg` directly, then moved here the same day. `printer.cfg` is back to stock 0.020
   (identical to the origin copy again); the pre-move copy is `/home/lava/printer.cfg.tol030.bak`.
 
@@ -457,7 +461,7 @@ print(s["webhooks"]["state"], c["warnings"], c["config"]["printer"]["max_z_accel
       [k for k in c["config"] if "CLEAN_BREAK" in k])'
 # PA smoothing 0.02 on all four heads
 curl -s 'http://PRINTER_IP:7125/printer/objects/query?extruder=smooth_time&extruder1=smooth_time&extruder2=smooth_time&extruder3=smooth_time'
-# Probe samples_tolerance 0.03 on head 1's coil
+# Probe samples_tolerance 0.03 (set in head 1's coil section, appears to apply to all heads)
 curl -s 'http://PRINTER_IP:7125/printer/objects/query?configfile=settings' | python3 -c '
 import json,sys; print(json.load(sys.stdin)["result"]["status"]["configfile"]["settings"]["inductance_coil extruder"]["samples_tolerance"])'
 # Touchscreen settings: spaghetti (noodle) detection off, Air Print Detection (entangle detect) on
